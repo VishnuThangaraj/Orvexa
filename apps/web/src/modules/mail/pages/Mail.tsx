@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Menu, X } from "lucide-react";
 import MailSidebar from "../components/MailSidebar";
@@ -26,17 +26,42 @@ const Mail: React.FC = () => {
   const toParam = searchParams.get("to");
   const showCompose = isComposeOpen || composeParam;
 
-  // Deep linking to specific email threads
+  const urlThreadId = searchParams.get("threadId");
+  const skipNextUrlSyncRef = useRef(false);
+
+  // Sync URL ?threadId= -> Mail store (supports deep linking & browser Back button)
   useEffect(() => {
-    const threadId = searchParams.get("threadId");
-    if (threadId && useMailStore.getState().activeThreadId !== threadId) {
+    const storeThreadId = useMailStore.getState().activeThreadId;
+    if (urlThreadId && storeThreadId !== urlThreadId) {
+      skipNextUrlSyncRef.current = true;
       useMailStore.setState({
-        activeThreadId: threadId,
-        activeMessageId: threadId,
+        activeThreadId: urlThreadId,
+        activeMessageId: urlThreadId,
         openedFromCategory: "inbox",
       });
+    } else if (!urlThreadId && storeThreadId) {
+      skipNextUrlSyncRef.current = true;
+      useMailStore.getState().closeThread();
     }
-  }, [searchParams]);
+  }, [urlThreadId]);
+
+  // Sync Mail store activeThreadId -> URL ?threadId= so browser Back returns to the mail list
+  useEffect(() => {
+    if (skipNextUrlSyncRef.current) {
+      skipNextUrlSyncRef.current = false;
+      return;
+    }
+
+    const next = new URLSearchParams(window.location.search);
+    const currentUrlThreadId = next.get("threadId");
+    if (activeThreadId && currentUrlThreadId !== activeThreadId) {
+      next.set("threadId", activeThreadId);
+      setSearchParams(next);
+    } else if (!activeThreadId && currentUrlThreadId) {
+      next.delete("threadId");
+      setSearchParams(next, { replace: true });
+    }
+  }, [activeThreadId, setSearchParams]);
 
   const handleCategoryChange = (id: string) => {
     useMailStore.getState().closeThread();
