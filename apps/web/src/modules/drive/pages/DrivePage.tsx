@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { FolderUp, HardDrive, Inbox } from "lucide-react";
 import { DriveSidebar } from "../components/DriveSidebar";
 import { DriveToolbar } from "../components/DriveToolbar";
@@ -22,6 +23,7 @@ import type { DriveItem, DriveFileItem } from "../types/drive.types";
 export const DrivePage: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { id: folderParamId } = useParams<{ id?: string }>();
 
   const {
@@ -98,13 +100,43 @@ export const DrivePage: React.FC = () => {
 
   // Load items from API
   const fetchItems = useCallback(async () => {
-    setLoading(true);
+    const isSearchActive =
+      Boolean(debouncedSearchQuery.trim()) ||
+      Boolean(searchFilters.type) ||
+      Boolean(searchFilters.modified) ||
+      Boolean(searchFilters.owner);
+
+    const isDefaultFolderView =
+      !isSearchActive &&
+      currentSection !== "shared" &&
+      currentSection !== "recent" &&
+      currentSection !== "starred" &&
+      currentSection !== "trash";
+
+    const folderCacheKey = [
+      "drive",
+      "items",
+      { folderId: currentFolderId, sortBy, sortOrder },
+    ];
+
+    const cachedFolderRes = isDefaultFolderView
+      ? queryClient.getQueryData<Awaited<ReturnType<typeof driveApi.getItems>>>(
+          folderCacheKey,
+        )
+      : undefined;
+
+    if (cachedFolderRes) {
+      setItems([
+        ...cachedFolderRes.folders.map((f) => ({ ...f, type: "folder" as const })),
+        ...cachedFolderRes.files.map((f) => ({ ...f, type: "file" as const })),
+      ]);
+      setCurrentFolder(cachedFolderRes.currentFolder, cachedFolderRes.breadcrumbs);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+
     try {
-      const isSearchActive =
-        Boolean(debouncedSearchQuery.trim()) ||
-        Boolean(searchFilters.type) ||
-        Boolean(searchFilters.modified) ||
-        Boolean(searchFilters.owner);
 
       if (isSearchActive) {
         const res = await driveApi.searchItems({
@@ -171,6 +203,8 @@ export const DrivePage: React.FC = () => {
           limit: 200,
         });
 
+        queryClient.setQueryData(folderCacheKey, res);
+
         const combined: DriveItem[] = [
           ...res.folders.map((f) => ({ ...f, type: "folder" as const })),
           ...res.files.map((f) => ({ ...f, type: "file" as const })),
@@ -196,6 +230,7 @@ export const DrivePage: React.FC = () => {
     sortOrder,
     setCurrentFolder,
     setStorageUsage,
+    queryClient,
   ]);
 
   useEffect(() => {

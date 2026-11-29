@@ -27,7 +27,8 @@ export const Navbar: React.FC<NavbarProps> = ({ className = "" }) => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const logoutMutation = useLogout();
-  const { myPresenceStatus, setMyPresenceStatus, addOnlineUser } = useSocketStore();
+  const { myPresenceStatus, setMyPresenceStatus, addOnlineUser } =
+    useSocketStore();
   const { emit, isConnected } = useSocket();
 
   const [isStatusDropdownOpen, setIsStatusDropdownOpen] = useState(false);
@@ -87,7 +88,10 @@ export const Navbar: React.FC<NavbarProps> = ({ className = "" }) => {
     if (!user?.id) return;
 
     const sendHeartbeat = () => {
-      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState === "hidden"
+      ) {
         return;
       }
       const status = useSocketStore.getState().myPresenceStatus;
@@ -104,8 +108,10 @@ export const Navbar: React.FC<NavbarProps> = ({ className = "" }) => {
     return () => clearInterval(interval);
   }, [user?.id, isConnected]);
 
-  const firstName = user?.fullName?.split(" ")[0] || user?.username || "there";
-  const workspaceEmail = user?.username ? `${user.username}@orvexa.com` : user?.email;
+  const fullName = user?.fullName || user?.username || "there";
+  const workspaceEmail = user?.username
+    ? `${user.username}@orvexa.com`
+    : user?.email;
 
   return (
     <header
@@ -248,7 +254,7 @@ export const Navbar: React.FC<NavbarProps> = ({ className = "" }) => {
               size="sm"
             />
             <span className="text-sm font-medium text-[#1f1f1f] dark:text-[#e3e3e3] hidden sm:inline max-w-32 truncate">
-              {firstName}
+              {fullName}
             </span>
           </button>
 
@@ -291,7 +297,7 @@ export const Navbar: React.FC<NavbarProps> = ({ className = "" }) => {
                 </button>
 
                 <div className="text-lg font-medium text-[#1f1f1f] dark:text-[#e3e3e3]">
-                  Hi, {firstName}!
+                  Hi, {fullName}!
                 </div>
                 <div className="text-xs text-[#444746] dark:text-[#c4c7c5] mt-0.5 truncate max-w-full">
                   {user?.email}
@@ -326,7 +332,8 @@ export const Navbar: React.FC<NavbarProps> = ({ className = "" }) => {
                   onClick={() => {
                     setIsAccountMenuOpen(false);
                     logoutMutation.mutate(undefined, {
-                      onSettled: () => navigate("/authenticate", { replace: true }),
+                      onSettled: () =>
+                        navigate("/authenticate", { replace: true }),
                     });
                   }}
                   disabled={logoutMutation.isPending}

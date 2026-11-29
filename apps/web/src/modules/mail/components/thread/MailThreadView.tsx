@@ -43,7 +43,16 @@ export const MailThreadView: React.FC<MailThreadViewProps> = ({
 
   const { data, isLoading, isError, error } = useQuery({
     queryKey: [...mailKeys.all, "thread", activeThreadId],
-    queryFn: () => mailApi.getThread(activeThreadId!),
+    queryFn: async () => {
+      const result = await mailApi.getThread(activeThreadId!);
+      // Opening a thread marks its messages as read on the server;
+      // refresh sidebar counts and mail lists without re-fetching this thread.
+      void queryClient.invalidateQueries({
+        queryKey: mailKeys.all,
+        predicate: (query) => query.queryKey[1] !== "thread",
+      });
+      return result;
+    },
     enabled: Boolean(activeThreadId),
   });
 

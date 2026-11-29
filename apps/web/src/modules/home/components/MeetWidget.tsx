@@ -90,15 +90,15 @@ export const MeetWidget: React.FC<MeetWidgetProps> = ({
         type="button"
         onClick={() => setShowNewMenu(!showNewMenu)}
         disabled={isCreatingInstant}
-        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs hover:shadow-xs transition-all cursor-pointer active:scale-95"
+        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold leading-none bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs hover:shadow-xs transition-all cursor-pointer active:scale-95"
       >
         {isCreatingInstant ? (
-          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0 -translate-y-px" />
         ) : (
-          <Plus className="w-3.5 h-3.5" />
+          <Plus className="w-3.5 h-3.5 shrink-0 -translate-y-px" />
         )}
         <span>New meeting</span>
-        <ChevronDown className="w-3 h-3 opacity-80" />
+        <ChevronDown className="w-3 h-3 opacity-80 shrink-0 -translate-y-px" />
       </button>
 
       {showNewMenu && (

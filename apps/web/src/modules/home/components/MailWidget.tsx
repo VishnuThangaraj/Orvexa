@@ -58,7 +58,7 @@ export const MailWidget: React.FC<MailWidgetProps> = ({
 }) => {
   const navigate = useNavigate();
 
-  const threads = data?.recentThreads || [];
+  const threads = (data?.recentThreads || []).filter((t) => !t.isRead);
   const unreadCount = data?.counts.inboxUnread ?? 0;
   const starredCount = data?.counts.starred ?? 0;
   const draftsCount = data?.counts.drafts ?? 0;
@@ -67,9 +67,9 @@ export const MailWidget: React.FC<MailWidgetProps> = ({
     <button
       type="button"
       onClick={() => navigate("/mail?compose=true")}
-      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#c2e7ff] hover:bg-[#b3dbf7] text-[#001d35] dark:bg-[#004a77] dark:text-[#c2e7ff] shadow-2xs hover:shadow-xs transition-all cursor-pointer active:scale-95"
+      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold leading-none bg-[#c2e7ff] hover:bg-[#b3dbf7] text-[#001d35] dark:bg-[#004a77] dark:text-[#c2e7ff] shadow-2xs hover:shadow-xs transition-all cursor-pointer active:scale-95"
     >
-      <PenSquare size={13} />
+      <PenSquare size={13} className="shrink-0 -translate-y-px" />
       <span>Compose</span>
     </button>
   );
@@ -187,7 +187,7 @@ export const MailWidget: React.FC<MailWidgetProps> = ({
                 {/* Right: Star + Timestamp */}
                 <div className="flex items-center gap-2 shrink-0 text-right">
                   {thread.isStarred && (
-                    <Star size={13} className="text-amber-400 fill-amber-400 shrink-0" />
+                    <Star size={13} strokeWidth={1.8} className="text-amber-500 fill-amber-500/15 dark:text-amber-400 dark:fill-amber-400/20 shrink-0" />
                   )}
                   <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
                     {formatMailDate(thread.createdAt)}
@@ -207,7 +207,7 @@ export const MailWidget: React.FC<MailWidgetProps> = ({
               onClick={() => navigate("/mail/starred")}
               className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-50 dark:bg-slate-800/60 hover:bg-amber-50 dark:hover:bg-amber-950/40 hover:text-amber-700 dark:hover:text-amber-300 text-[11px] font-medium transition-colors cursor-pointer"
             >
-              <Star size={11} className="text-amber-400 fill-amber-400" />
+              <Star size={11} strokeWidth={1.8} className="text-amber-500 fill-amber-500/15 dark:text-amber-400 dark:fill-amber-400/20 shrink-0" />
               <span>{starredCount} Starred</span>
             </button>
             <button

@@ -8,7 +8,7 @@ import {
   Video,
   HardDrive,
   ArrowUpRight,
-  Sparkles,
+  History,
 } from "lucide-react";
 import WidgetCard from "./WidgetCard";
 import type { HomeActivityItem } from "../types/home.types";
@@ -173,7 +173,7 @@ export const ActivityWidget: React.FC<ActivityWidgetProps> = ({
         ) : (
           <div className="py-8 px-4 text-center rounded-2xl bg-gradient-to-b from-slate-50/50 to-transparent dark:from-slate-900/30 border border-dashed border-slate-200 dark:border-slate-800 space-y-2.5">
             <div className="w-11 h-11 rounded-2xl bg-[#e8f0fe] dark:bg-blue-950/60 text-[#1a73e8] dark:text-blue-400 flex items-center justify-center mx-auto shadow-2xs">
-              <Sparkles className="w-5 h-5" />
+              <History className="w-5 h-5" />
             </div>
             <div>
               <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">

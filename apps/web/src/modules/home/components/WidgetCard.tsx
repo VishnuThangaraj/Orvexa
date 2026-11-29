@@ -4,8 +4,6 @@ import {
   ChevronRight,
   RefreshCw,
   AlertCircle,
-  Maximize2,
-  Minimize2,
   ChevronsLeftRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -63,7 +61,7 @@ export const WidgetCard: React.FC<WidgetCardProps> = ({
   return (
     <div
       className={cn(
-        "relative bg-white dark:bg-slate-900 rounded-[28px] border border-slate-200/70 dark:border-slate-800/80 shadow-[0_1px_3px_0_rgba(60,64,67,0.08),0_4px_8px_3px_rgba(60,64,67,0.04)] hover:shadow-[0_2px_6px_0_rgba(60,64,67,0.12),0_8px_16px_4px_rgba(60,64,67,0.06)] transition-all duration-300 flex flex-col overflow-hidden w-full",
+        "relative bg-white dark:bg-slate-900 rounded-[28px] border border-slate-200/70 dark:border-slate-800/80 shadow-[0_1px_3px_0_rgba(60,64,67,0.08),0_4px_8px_3px_rgba(60,64,67,0.04)] hover:shadow-[0_2px_6px_0_rgba(60,64,67,0.12),0_8px_16px_4px_rgba(60,64,67,0.06)] transition-all duration-300 flex flex-col overflow-hidden w-full h-full",
         className,
       )}
     >
@@ -96,38 +94,6 @@ export const WidgetCard: React.FC<WidgetCardProps> = ({
         <div className="flex items-center gap-2 shrink-0">
           {headerActions}
 
-          {/* Interactive Widget Resize Control */}
-          {onResize && (
-            <div className="flex items-center bg-slate-100/90 dark:bg-slate-800/90 p-0.5 rounded-full border border-slate-200/70 dark:border-slate-700/60">
-              <button
-                type="button"
-                onClick={() => onResize(isFull ? "half" : "full")}
-                className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 text-[10px] font-medium rounded-full text-slate-600 hover:text-[#1a73e8] dark:text-slate-300 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-slate-700 transition-all cursor-pointer shadow-2xs"
-                title={isFull ? "Shrink to half width (50%)" : "Expand to full width (100%)"}
-              >
-                {isFull ? (
-                  <>
-                    <Minimize2 size={11} />
-                    <span>50%</span>
-                  </>
-                ) : (
-                  <>
-                    <Maximize2 size={11} />
-                    <span>100%</span>
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => onResize(isFull ? "half" : "full")}
-                className="sm:hidden p-1 rounded-full text-slate-500 hover:text-[#1a73e8] dark:text-slate-400 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-slate-700 transition-all cursor-pointer"
-                title={isFull ? "Shrink width" : "Expand width"}
-              >
-                {isFull ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
-              </button>
-            </div>
-          )}
-
           {openTo && (
             <Link
               to={openTo}
@@ -142,7 +108,7 @@ export const WidgetCard: React.FC<WidgetCardProps> = ({
       </div>
 
       {/* Card Body */}
-      <div className="p-6 flex-1 flex flex-col justify-between min-h-[220px]">
+      <div className="p-6 flex-1 flex flex-col justify-between min-h-55">
         {isLoading ? (
           <div className="space-y-3.5 animate-pulse py-2">
             <div className="h-4 bg-slate-100 dark:bg-slate-800 rounded-lg w-2/3" />

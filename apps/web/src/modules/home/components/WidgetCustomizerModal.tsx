@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
 import {
-  X,
   ArrowUp,
   ArrowDown,
   Eye,
@@ -188,10 +187,10 @@ export const WidgetCustomizerModal: React.FC<WidgetCustomizerModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in">
       <div
         ref={modalRef}
-        className="w-full max-w-lg bg-white dark:bg-[#1E293B] rounded-[28px] shadow-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden flex flex-col max-h-[85vh]"
+        className="w-full max-w-xl bg-white dark:bg-[#1E293B] rounded-[28px] shadow-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden flex flex-col max-h-[85vh]"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100 dark:border-slate-800">
+        <div className="flex items-center justify-between p-6  border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-[#e8f0fe] dark:bg-blue-950/60 text-[#1a73e8] dark:text-blue-400 flex items-center justify-center">
               <SlidersHorizontal className="w-5 h-5" />
@@ -205,17 +204,10 @@ export const WidgetCustomizerModal: React.FC<WidgetCustomizerModalProps> = ({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
-          >
-            <X size={18} />
-          </button>
         </div>
 
         {/* Content */}
-        <div className="p-6 overflow-y-auto space-y-5">
+        <div className="p-6 py-5 overflow-y-auto space-y-5">
           {/* Summary Strip Toggle */}
           <div className="flex items-center justify-between p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 transition-all">
             <div>

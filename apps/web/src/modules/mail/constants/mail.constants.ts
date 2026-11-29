@@ -2,7 +2,7 @@ import React from "react";
 import {
   Inbox,
   Star,
-  Clock,
+  Archive,
   SendHorizontal,
   File,
   Trash2,
@@ -37,8 +37,8 @@ export const MAIL_MENU: MailMenuItem[] = [
   },
   {
     id: "snoozed",
-    name: "Snoozed",
-    icon: Clock,
+    name: "Archive",
+    icon: Archive,
   },
   {
     id: "sent",

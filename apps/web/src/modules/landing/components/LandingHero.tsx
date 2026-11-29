@@ -6,8 +6,8 @@ import {
   Calendar,
   HardDrive,
   Mail,
+  MessageCircle,
   MessageSquare,
-  Sparkles,
   User,
   Video,
 } from "lucide-react";
@@ -27,8 +27,8 @@ const LandingHero: React.FC = () => {
           </h1>
           <p className="text-[#5F6368] dark:text-slate-400 text-[17.5px] leading-relaxed max-w-122.5">
             Consolidate real-time Chat &amp; Spaces, sub-100ms LiveKit WebRTC
-            Meet, versioned Cloud Drive, threaded Webmail, and RRULE Calendar
-            into one self-hosted digital workspace.
+            Meet, versioned Cloud Drive, threaded Webmail, and Calendar into one
+            self-hosted digital workspace.
           </p>
           <div className="pt-1">
             <Button
@@ -48,7 +48,7 @@ const LandingHero: React.FC = () => {
           <div className="relative flex items-center justify-center w-[320px] sm:w-90">
             {/* Top floating blue badge */}
             <div className="absolute -top-8 left-1/2 -translate-x-1/2 z-20 w-10 h-10 rounded-full bg-[#1A73E8] text-white shadow-[0_8px_20px_rgba(26,115,232,0.32)] flex items-center justify-center">
-              <Sparkles size={18} />
+              <MessageCircle size={18} />
             </div>
 
             {/* Left floating app badge */}
@@ -141,7 +141,7 @@ const LandingHero: React.FC = () => {
               <div className="flex items-center justify-between pt-1 border-t border-[#F1F3F4] dark:border-slate-800 text-[10px] text-[#5F6368] dark:text-slate-400">
                 <span className="inline-flex items-center gap-1">
                   <Calendar size={11} className="text-[#1A73E8]" />
-                  RRULE Calendar synced
+                  Calendar synced
                 </span>
                 <span>Self-hosted</span>
               </div>

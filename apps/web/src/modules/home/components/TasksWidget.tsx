@@ -1,11 +1,11 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   CheckSquare,
   Plus,
   Calendar as CalendarIcon,
   Check,
   Loader2,
-  Sparkles,
+  ClipboardCheck,
 } from "lucide-react";
 import WidgetCard from "./WidgetCard";
 import type { HomeTaskItem } from "../types/home.types";
@@ -33,6 +33,14 @@ export const TasksWidget: React.FC<TasksWidgetProps> = ({
   const [newTitle, setNewTitle] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [completedIds, setCompletedIds] = useState<Set<string>>(new Set());
+  const [optimisticTasks, setOptimisticTasks] = useState<HomeTaskItem[]>([]);
+
+  useEffect(() => {
+    if (!data) return;
+    setOptimisticTasks((prev) =>
+      prev.filter((opt) => !data.some((t) => t.id === opt.id || t.title === opt.title)),
+    );
+  }, [data]);
 
   const handleToggleComplete = async (taskId: string) => {
     // Optimistic toggle
@@ -54,23 +62,37 @@ export const TasksWidget: React.FC<TasksWidgetProps> = ({
 
   const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTitle.trim() || isSubmitting) return;
+    const trimmedTitle = newTitle.trim();
+    if (!trimmedTitle || isSubmitting) return;
+
+    const tempId = `temp-${Date.now()}`;
+    const optimisticTask: HomeTaskItem = {
+      id: tempId,
+      title: trimmedTitle,
+      isCompleted: false,
+      dueDate: null,
+    };
+
+    setOptimisticTasks((prev) => [optimisticTask, ...prev]);
+    setNewTitle("");
 
     try {
       setIsSubmitting(true);
       await calendarApi.createTask({
-        title: newTitle.trim(),
+        title: trimmedTitle,
       });
-      setNewTitle("");
       if (onRetry) onRetry();
     } catch (err) {
       console.error("Failed to create task:", err);
+      setOptimisticTasks((prev) => prev.filter((t) => t.id !== tempId));
+      setNewTitle(trimmedTitle);
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const activeTasks = tasks.filter((t) => !completedIds.has(t.id));
+  const mergedTasks = [...optimisticTasks, ...tasks];
+  const activeTasks = mergedTasks.filter((t) => !completedIds.has(t.id));
   const pendingCount = activeTasks.length;
 
   const formatDueDate = (dueString?: string | null) => {
@@ -205,7 +227,7 @@ export const TasksWidget: React.FC<TasksWidgetProps> = ({
         ) : (
           <div className="py-8 px-4 text-center rounded-2xl bg-gradient-to-b from-blue-50/30 to-transparent dark:from-blue-950/20 border border-dashed border-blue-200/60 dark:border-blue-900/40 space-y-2.5">
             <div className="w-11 h-11 rounded-2xl bg-[#e8f0fe] dark:bg-blue-950/60 text-[#1a73e8] dark:text-blue-400 flex items-center justify-center mx-auto shadow-2xs">
-              <Sparkles className="w-5 h-5" />
+              <ClipboardCheck className="w-5 h-5" />
             </div>
             <div>
               <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">

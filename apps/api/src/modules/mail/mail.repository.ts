@@ -67,7 +67,7 @@ class MailRepository {
       ];
     }
 
-    const [total, messages] = await prisma.$transaction([
+    const [total, messages] = await Promise.all([
       prisma.mailMessage.count({ where }),
       prisma.mailMessage.findMany({
         where,
@@ -163,7 +163,7 @@ class MailRepository {
       ];
     }
 
-    const [total, messages] = await prisma.$transaction([
+    const [total, messages] = await Promise.all([
       prisma.mailMessage.count({ where }),
       prisma.mailMessage.findMany({
         where,
@@ -241,7 +241,7 @@ class MailRepository {
       ];
     }
 
-    const [total, messages] = await prisma.$transaction([
+    const [total, messages] = await Promise.all([
       prisma.mailMessage.count({ where }),
       prisma.mailMessage.findMany({
         where,
@@ -306,7 +306,7 @@ class MailRepository {
       ];
     }
 
-    const [total, drafts] = await prisma.$transaction([
+    const [total, drafts] = await Promise.all([
       prisma.mailDraft.count({ where }),
       prisma.mailDraft.findMany({
         where,
@@ -377,7 +377,7 @@ class MailRepository {
       ];
     }
 
-    const [total, messages] = await prisma.$transaction([
+    const [total, messages] = await Promise.all([
       prisma.mailMessage.count({ where }),
       prisma.mailMessage.findMany({
         where,
@@ -453,7 +453,7 @@ class MailRepository {
       ];
     }
 
-    const [total, messages] = await prisma.$transaction([
+    const [total, messages] = await Promise.all([
       prisma.mailMessage.count({ where }),
       prisma.mailMessage.findMany({
         where,
@@ -506,7 +506,7 @@ class MailRepository {
   // Fetch category counts for sidebar badges
   async fetchCounts(userId: bigint) {
     const [inboxUnread, drafts, trash, starred, snoozed, sent] =
-      await prisma.$transaction([
+      await Promise.all([
         prisma.mailMessage.count({
           where: {
             recipients: { some: { userId } },

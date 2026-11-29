@@ -12,7 +12,7 @@ interface AppProvidersProps {
 export const AppProviders = ({ children }: AppProvidersProps) => {
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider defaultTheme="system" storageKey="orvexa-theme">
+      <ThemeProvider defaultTheme="light" storageKey="orvexa-theme">
         <Router>{children}</Router>
       </ThemeProvider>
     </QueryClientProvider>

@@ -59,9 +59,9 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({
     <button
       type="button"
       onClick={() => navigate("/chat?new=true")}
-      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition-all shadow-2xs hover:shadow-xs cursor-pointer active:scale-95"
+      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold leading-none text-white bg-emerald-600 hover:bg-emerald-700 transition-all shadow-2xs hover:shadow-xs cursor-pointer active:scale-95"
     >
-      <Plus size={13} />
+      <Plus size={13} className="shrink-0 -translate-y-px" />
       <span>New Chat</span>
     </button>
   );

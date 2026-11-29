@@ -9,7 +9,7 @@ import {
   Users,
   ChevronLeft,
   ChevronRight,
-  Sparkles,
+  CalendarCheck2,
   ExternalLink,
 } from "lucide-react";
 import WidgetCard from "./WidgetCard";
@@ -118,9 +118,9 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({
     <button
       type="button"
       onClick={() => navigate("/calendar?create=true")}
-      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-white bg-[#1a73e8] hover:bg-[#1557b0] transition-all shadow-2xs hover:shadow-xs cursor-pointer active:scale-95"
+      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold leading-none text-white bg-[#1a73e8] hover:bg-[#1557b0] transition-all shadow-2xs hover:shadow-xs cursor-pointer active:scale-95"
     >
-      <Plus size={13} />
+      <Plus size={13} className="shrink-0 -translate-y-px" />
       <span>New Event</span>
     </button>
   );
@@ -144,7 +144,7 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({
       isEmpty={todayEvents.length === 0 && !nextUp}
       emptyTitle="Nothing scheduled for today"
       emptyMessage="Enjoy your free day, or schedule a new event or focus block."
-      emptyIcon={Sparkles}
+      emptyIcon={CalendarCheck2}
       emptyAction={
         <button
           type="button"

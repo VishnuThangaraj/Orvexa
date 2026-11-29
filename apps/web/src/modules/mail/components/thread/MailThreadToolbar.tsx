@@ -41,7 +41,7 @@ export const MailThreadToolbar: React.FC<MailThreadToolbarProps> = ({
   } = useMailStore();
 
   const [activeMenu, setActiveMenu] = useState<
-    "more" | "labels" | "move" | "snooze" | null
+    "more" | "labels" | "move" | null
   >(null);
   const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
 
@@ -198,49 +198,6 @@ export const MailThreadToolbar: React.FC<MailThreadToolbarProps> = ({
         >
           <Mail className="size-4.5" />
         </button>
-
-        {/* Snooze */}
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() =>
-              setActiveMenu((prev) => (prev === "snooze" ? null : "snooze"))
-            }
-            title="Snooze"
-            aria-label="Snooze"
-            className="p-2 rounded-full text-[#444746] dark:text-[#c4c7c5] hover:text-[#1f1f1f] dark:hover:text-white hover:bg-[#f2f6fc] dark:hover:bg-[#282a2c] transition-colors cursor-pointer"
-          >
-            <Clock className="size-4.5" />
-          </button>
-          {activeMenu === "snooze" && (
-            <div className="absolute left-0 mt-1.5 w-48 bg-white dark:bg-[#282a2c] border border-[#e1e3e1] dark:border-[#3c4043] rounded-xl shadow-lg py-1.5 z-30 text-xs text-[#1f1f1f] dark:text-[#e3e3e3]">
-              <div className="px-3 py-1 font-semibold text-[#747775] dark:text-[#9aa0a6] uppercase tracking-wider text-[10px]">
-                Snooze until...
-              </div>
-              <button
-                type="button"
-                onClick={() => handleSnooze(4)}
-                className="w-full text-left px-3 py-2 hover:bg-[#f2f6fc] dark:hover:bg-[#333639] cursor-pointer"
-              >
-                Later today (4 hours)
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSnooze(24)}
-                className="w-full text-left px-3 py-2 hover:bg-[#f2f6fc] dark:hover:bg-[#333639] cursor-pointer"
-              >
-                Tomorrow morning
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSnooze(168)}
-                className="w-full text-left px-3 py-2 hover:bg-[#f2f6fc] dark:hover:bg-[#333639] cursor-pointer"
-              >
-                Next week
-              </button>
-            </div>
-          )}
-        </div>
 
         {/* Add to Tasks */}
         <button

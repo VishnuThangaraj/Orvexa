@@ -37,7 +37,7 @@ export const SummaryStrip: React.FC<SummaryStripProps> = ({
         {Array.from({ length: 5 }).map((_, i) => (
           <div
             key={`summary-skeleton-${i}`}
-            className="h-[76px] bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 dark:border-slate-800/60 animate-pulse p-3.5 flex items-center gap-3"
+            className="h-19 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 dark:border-slate-800/60 animate-pulse p-3.5 flex items-center gap-3"
           >
             <div className="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-slate-800 shrink-0" />
             <div className="flex-1 space-y-1.5 min-w-0">

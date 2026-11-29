@@ -40,7 +40,7 @@ export class HomeService {
   async getMailSummary(userId: bigint): Promise<HomeMailData> {
     const [counts, inboxRes] = await Promise.all([
       this.mailService.fetchCounts(userId),
-      this.mailService.fetchInbox(userId, { page: 1, limit: 5 }),
+      this.mailService.fetchInbox(userId, { page: 1, limit: 5, isRead: false }),
     ]);
 
     const recentThreads = inboxRes.messages.map((m: any) => {

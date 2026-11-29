@@ -22,6 +22,7 @@ import {
   useHomeOverview,
   useDashboardPreferences,
 } from "../hooks/use-home-overview";
+import { useBackgroundPrefetch } from "../hooks/use-background-prefetch";
 import { cn } from "@/lib/utils";
 
 const DEFAULT_WIDGET_SIZES: Record<string, "full" | "half"> = {
@@ -45,6 +46,7 @@ export const Home: React.FC = () => {
   const navigate = useNavigate();
   const [isCustomizerOpen, setIsCustomizerOpen] = useState(false);
   const { data: overview, isLoading, refetch } = useHomeOverview();
+  useBackgroundPrefetch(!isLoading && Boolean(overview));
   const { preferences, updatePreferences, setWidgetSize, isUpdating } =
     useDashboardPreferences();
 
@@ -60,7 +62,15 @@ export const Home: React.FC = () => {
 
   const renderWidget = (widgetId: string) => {
     const currentSize = getWidgetSize(widgetId);
-    const onResize = (newSize: "full" | "half") => setWidgetSize(widgetId, newSize);
+    const onResize = (newSize: "full" | "half") => {
+      if (typeof document !== "undefined" && "startViewTransition" in document) {
+        (document as Document & { startViewTransition: (cb: () => void) => void }).startViewTransition(() => {
+          setWidgetSize(widgetId, newSize);
+        });
+      } else {
+        setWidgetSize(widgetId, newSize);
+      }
+    };
 
     switch (widgetId) {
       case "mail":
@@ -165,41 +175,41 @@ export const Home: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate("/mail")}
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-[#ea4335]/5 hover:border-[#ea4335]/30 hover:text-[#ea4335] dark:hover:text-[#ea4335] shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
+              className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-xs font-medium leading-none text-slate-700 dark:text-slate-200 hover:bg-[#ea4335]/5 hover:border-[#ea4335]/30 hover:text-[#ea4335] dark:hover:text-[#ea4335] shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
             >
-              <Mail className="w-3.5 h-3.5 text-[#ea4335] group-hover:scale-110 transition-transform" />
+              <Mail className="w-3.5 h-3.5 shrink-0 -translate-y-px text-[#ea4335] group-hover:scale-110 transition-transform" />
               <span>Compose mail</span>
             </button>
             <button
               type="button"
               onClick={() => navigate("/meet")}
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-[#00897b]/5 hover:border-[#00897b]/30 hover:text-[#00897b] dark:hover:text-[#00897b] shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
+              className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-xs font-medium leading-none text-slate-700 dark:text-slate-200 hover:bg-[#00897b]/5 hover:border-[#00897b]/30 hover:text-[#00897b] dark:hover:text-[#00897b] shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
             >
-              <Video className="w-3.5 h-3.5 text-[#00897b] group-hover:scale-110 transition-transform" />
+              <Video className="w-3.5 h-3.5 shrink-0 -translate-y-px text-[#00897b] group-hover:scale-110 transition-transform" />
               <span>New meeting</span>
             </button>
             <button
               type="button"
               onClick={() => navigate("/calendar")}
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-[#1a73e8]/5 hover:border-[#1a73e8]/30 hover:text-[#1a73e8] dark:hover:text-[#1a73e8] shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
+              className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-xs font-medium leading-none text-slate-700 dark:text-slate-200 hover:bg-[#1a73e8]/5 hover:border-[#1a73e8]/30 hover:text-[#1a73e8] dark:hover:text-[#1a73e8] shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
             >
-              <Calendar className="w-3.5 h-3.5 text-[#1a73e8] group-hover:scale-110 transition-transform" />
+              <Calendar className="w-3.5 h-3.5 shrink-0 -translate-y-px text-[#1a73e8] group-hover:scale-110 transition-transform" />
               <span>Schedule event</span>
             </button>
             <button
               type="button"
               onClick={() => navigate("/chat")}
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-[#0f9d58]/5 hover:border-[#0f9d58]/30 hover:text-[#0f9d58] dark:hover:text-[#0f9d58] shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
+              className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-xs font-medium leading-none text-slate-700 dark:text-slate-200 hover:bg-[#0f9d58]/5 hover:border-[#0f9d58]/30 hover:text-[#0f9d58] dark:hover:text-[#0f9d58] shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
             >
-              <MessageSquare className="w-3.5 h-3.5 text-[#0f9d58] group-hover:scale-110 transition-transform" />
+              <MessageSquare className="w-3.5 h-3.5 shrink-0 -translate-y-px text-[#0f9d58] group-hover:scale-110 transition-transform" />
               <span>Start chat</span>
             </button>
             <button
               type="button"
               onClick={() => navigate("/drive")}
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-[#f9ab00]/5 hover:border-[#f9ab00]/30 hover:text-[#f9ab00] dark:hover:text-[#f9ab00] shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
+              className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-xs font-medium leading-none text-slate-700 dark:text-slate-200 hover:bg-[#f9ab00]/5 hover:border-[#f9ab00]/30 hover:text-[#f9ab00] dark:hover:text-[#f9ab00] shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
             >
-              <HardDrive className="w-3.5 h-3.5 text-[#f9ab00] group-hover:scale-110 transition-transform" />
+              <HardDrive className="w-3.5 h-3.5 shrink-0 -translate-y-px text-[#f9ab00] group-hover:scale-110 transition-transform" />
               <span>Upload to Drive</span>
             </button>
           </div>
@@ -226,6 +236,7 @@ export const Home: React.FC = () => {
             return (
               <div
                 key={widgetId}
+                style={{ viewTransitionName: `widget-${widgetId}` }}
                 className={cn(
                   spanClass,
                   "transition-all duration-300 ease-in-out"

@@ -16,9 +16,9 @@ const MailSnoozed: React.FC = () => {
       isError={isError}
       error={error}
       emptyIcon={Clock}
-      emptyTitle="No snoozed messages"
-      emptyDescription="Messages you snooze will reappear at the top of your inbox later."
-      errorLabel="Error loading snoozed messages"
+      emptyTitle="No archived messages"
+      emptyDescription="Messages you archive will appear here."
+      errorLabel="Error loading archived messages"
     />
   );
 };
