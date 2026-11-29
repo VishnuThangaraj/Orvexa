@@ -310,24 +310,114 @@ export class HomeService {
 
   // --- 7. Activity / Notifications Slice ---
   async getActivitySummary(userId: bigint): Promise<HomeActivityItem[]> {
-    const notifications = await this.homeRepository.getRecentNotifications(userId, 8);
+    const {
+      notifications,
+      mails,
+      chats,
+      driveFiles,
+      calendarEvents,
+      tasks,
+      meetings,
+    } = await this.homeRepository.getRecentActivitySources(userId, 4);
 
-    return notifications.map((n) => ({
-      id: String(n.id),
-      title: n.title,
-      message: n.message,
-      type: n.type,
-      actionUrl: n.actionUrl || null,
-      createdAt: n.createdAt.toISOString(),
-      actor: n.actor
+    const mapActor = (actor?: {
+      id: bigint;
+      fullName: string;
+      username: string;
+      profileImage?: { secureUrl: string | null } | null;
+    } | null) =>
+      actor
         ? {
-            id: String(n.actor.id),
-            fullName: n.actor.fullName,
-            username: n.actor.username,
-            avatarUrl: n.actor.profileImage?.secureUrl || null,
+            id: String(actor.id),
+            fullName: actor.fullName,
+            username: actor.username,
+            avatarUrl: actor.profileImage?.secureUrl || null,
           }
-        : null,
-    }));
+        : null;
+
+    const items: HomeActivityItem[] = [
+      ...notifications.map((n) => ({
+        id: `notif-${n.id}`,
+        title: n.title,
+        message: n.message,
+        type: n.type,
+        actionUrl: n.actionUrl || null,
+        createdAt: n.createdAt.toISOString(),
+        actor: mapActor(n.actor),
+      })),
+      ...mails.map((m) => {
+        const snippet = m.body
+          ? m.body.replace(/<[^>]*>?/gm, "").trim().slice(0, 100)
+          : "";
+        return {
+          id: `mail-${m.id}`,
+          title: m.subject || "(No Subject)",
+          message: `${m.sender?.fullName || "Someone"}${snippet ? ` — ${snippet}` : ""}`,
+          type: "MAIL",
+          actionUrl: `/mail?threadId=${m.threadId || m.id}`,
+          createdAt: (m.sentAt || m.createdAt).toISOString(),
+          actor: mapActor(m.sender),
+        };
+      }),
+      ...chats.map((c) => ({
+        id: `chat-${c.id}`,
+        title:
+          c.conversation.type === "DIRECT"
+            ? `Message from ${c.sender.fullName}`
+            : `${c.sender.fullName} in ${c.conversation.name || "Space"}`,
+        message: c.content ? c.content.slice(0, 120) : "Sent an attachment",
+        type: "CHAT",
+        actionUrl: `/chat?conversationId=${c.conversationId}`,
+        createdAt: c.createdAt.toISOString(),
+        actor: mapActor(c.sender),
+      })),
+      ...driveFiles.map((f) => ({
+        id: `drive-${f.id}`,
+        title: `File updated: ${f.name}`,
+        message: `Updated in Drive by ${f.owner?.fullName || "you"}`,
+        type: "DRIVE",
+        actionUrl: `/drive?preview=${f.id}`,
+        createdAt: f.updatedAt.toISOString(),
+        actor: mapActor(f.owner),
+      })),
+      ...calendarEvents.map((ev) => ({
+        id: `cal-${ev.id}`,
+        title: ev.title,
+        message: `Calendar event on ${ev.startTime.toLocaleDateString([], {
+          month: "short",
+          day: "numeric",
+        })}`,
+        type: "CALENDAR",
+        actionUrl: "/calendar",
+        createdAt: ev.updatedAt.toISOString(),
+        actor: mapActor(ev.creator),
+      })),
+      ...tasks.map((t) => ({
+        id: `task-${t.id}`,
+        title: t.isCompleted ? `Completed task: ${t.title}` : `Task: ${t.title}`,
+        message: t.isCompleted ? "Marked as completed" : "Pending in Tasks",
+        type: "CALENDAR",
+        actionUrl: "/calendar",
+        createdAt: t.updatedAt.toISOString(),
+        actor: null,
+      })),
+      ...meetings.map((m) => ({
+        id: `meet-${m.id}`,
+        title: m.title || "Meeting",
+        message: `Meeting code: ${m.meetingCode} (${m.status.toLowerCase()})`,
+        type: "MEET",
+        actionUrl: "/meet",
+        createdAt: m.createdAt.toISOString(),
+        actor: mapActor(m.host),
+      })),
+    ];
+
+    return items
+      .sort(
+        (a, b) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      )
+      .slice(0, 8);
   }
 
   // --- 8. Comprehensive Aggregation Endpoint: GET /home/overview ---

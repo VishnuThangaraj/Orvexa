@@ -13,6 +13,7 @@ import MailTrash from "../components/mail-category/MailTrash";
 import MailThreadView from "../components/thread/MailThreadView";
 import MailComposeModal from "../components/MailComposeModal";
 import { useMailStore } from "../store/mail.store";
+import WorkspaceRightSidebar from "@/common/components/WorkspaceRightSidebar";
 
 const Mail: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -22,6 +23,7 @@ const Mail: React.FC = () => {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   const composeParam = searchParams.get("compose") === "true";
+  const toParam = searchParams.get("to");
   const showCompose = isComposeOpen || composeParam;
 
   // Deep linking to specific email threads
@@ -46,9 +48,10 @@ const Mail: React.FC = () => {
 
   const handleCloseCompose = () => {
     setIsComposeOpen(false);
-    if (composeParam) {
+    if (composeParam || toParam) {
       const next = new URLSearchParams(searchParams);
       next.delete("compose");
+      next.delete("to");
       setSearchParams(next, { replace: true });
     }
   };
@@ -132,10 +135,14 @@ const Mail: React.FC = () => {
         )}
       </div>
 
+      {/* Right Workspace Sidebar (Tasks & Contacts) */}
+      <WorkspaceRightSidebar />
+
       {/* Floating Gmail Compose Dock */}
       <MailComposeModal
         isOpen={showCompose}
         onClose={handleCloseCompose}
+        initialTo={toParam}
       />
     </div>
   );

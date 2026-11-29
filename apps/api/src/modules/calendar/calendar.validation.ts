@@ -122,12 +122,14 @@ export const createTaskSchema = z.object({
   title: z.string().trim().min(1, "Task title is required").max(255),
   details: z.string().trim().nullable().optional(),
   dueDate: z.string().datetime({ offset: true }).or(z.string().regex(/^\d{4}-\d{2}-\d{2}/)).nullable().optional(),
+  priority: z.enum(["LOW", "MEDIUM", "HIGH"]).optional(),
 });
 
 export const updateTaskSchema = z.object({
   title: z.string().trim().min(1).max(255).optional(),
   details: z.string().trim().nullable().optional(),
   dueDate: z.string().datetime({ offset: true }).or(z.string().regex(/^\d{4}-\d{2}-\d{2}/)).nullable().optional(),
+  priority: z.enum(["LOW", "MEDIUM", "HIGH"]).optional(),
   isCompleted: z.boolean().optional(),
 });
 

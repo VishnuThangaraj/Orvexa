@@ -111,12 +111,15 @@ export interface CalendarEvent {
   myResponseStatus?: InvitationStatus;
 }
 
+export type TaskPriority = "LOW" | "MEDIUM" | "HIGH";
+
 export interface CalendarTask {
   id: string;
   userId: string;
   title: string;
   details?: string | null;
   dueDate?: string | null;
+  priority?: TaskPriority;
   isCompleted: boolean;
   completedAt?: string | null;
   createdAt: string;
@@ -191,11 +194,13 @@ export interface CreateTaskInput {
   title: string;
   details?: string | null;
   dueDate?: string | null;
+  priority?: TaskPriority;
 }
 
 export interface UpdateTaskInput {
   title?: string;
   details?: string | null;
   dueDate?: string | null;
+  priority?: TaskPriority;
   isCompleted?: boolean;
 }

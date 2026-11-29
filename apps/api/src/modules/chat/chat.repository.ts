@@ -835,7 +835,7 @@ export class ChatRepository {
           ],
         }),
       },
-      take: 50,
+      ...(query && query.trim().length > 0 ? { take: 50 } : {}),
       select: userSelect,
       orderBy: { fullName: "asc" },
     });

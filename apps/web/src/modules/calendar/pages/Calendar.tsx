@@ -3,8 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useCalendarStore } from "../store/calendar.store";
 import CalendarHeader from "../components/CalendarHeader";
 import CalendarSidebar from "../components/CalendarSidebar";
-import CalendarSideRail from "../components/CalendarSideRail";
-import TasksSidePanel from "../components/TasksSidePanel";
+import WorkspaceRightSidebar from "@/common/components/WorkspaceRightSidebar";
 import CreateEventModal from "../components/CreateEventModal";
 import EventDetailsPopover from "../components/EventDetailsPopover";
 import DayView from "../components/views/DayView";
@@ -168,15 +167,16 @@ export const Calendar: React.FC = () => {
       <CalendarHeader />
 
       {/* 2. Main Body: Left Sidebar + Central Grid Viewport + Right Side Panel + Side Rail */}
-      <div className="flex flex-1 w-full overflow-hidden relative">
+      <div className="flex flex-1 w-full overflow-hidden relative bg-[#f6f8fc] dark:bg-[#131314]">
         {/* Left Sidebar (Mini calendar, Create, Checklists) */}
         <CalendarSidebar />
 
-        {/* Center Grid Viewport */}
-        <main
-          className="flex-1 h-full overflow-hidden bg-white dark:bg-slate-900 flex flex-col relative"
-          role="main"
-        >
+        <div className="flex flex-1 min-w-0 h-full p-2 md:py-2 md:pr-4 md:pl-0">
+          {/* Center Grid Viewport */}
+          <main
+            className="flex-1 h-full overflow-hidden bg-white dark:bg-[#1e1f20] rounded-2xl border border-[#e1e3e1]/80 dark:border-[#303134] shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col relative"
+            role="main"
+          >
           {isLoading && (
             <div
               role="progressbar"
@@ -205,11 +205,9 @@ export const Calendar: React.FC = () => {
           </div>
         </main>
 
-        {/* Right Tasks/Keep Slide-over Panel */}
-        <TasksSidePanel />
-
-        {/* Far Right Orvexa Workspace Rail */}
-        <CalendarSideRail />
+          {/* Shared Right Workspace Panel & Rail */}
+          <WorkspaceRightSidebar />
+        </div>
       </div>
 
       {/* 3. Event Details Popover */}

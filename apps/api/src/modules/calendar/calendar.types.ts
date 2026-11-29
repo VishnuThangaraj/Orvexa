@@ -80,16 +80,20 @@ export interface UpdateUserCalendarDto {
   isVisible?: boolean;
 }
 
+export type TaskPriority = "LOW" | "MEDIUM" | "HIGH";
+
 export interface CreateTaskDto {
   title: string;
   details?: string | null;
   dueDate?: string | Date | null;
+  priority?: TaskPriority;
 }
 
 export interface UpdateTaskDto {
   title?: string;
   details?: string | null;
   dueDate?: string | Date | null;
+  priority?: TaskPriority;
   isCompleted?: boolean;
 }
 

@@ -612,7 +612,12 @@ export class CalendarRepository {
 
   async createTask(
     userId: bigint,
-    data: { title: string; details?: string | null; dueDate?: Date | null },
+    data: {
+      title: string;
+      details?: string | null;
+      dueDate?: Date | null;
+      priority?: string;
+    },
   ) {
     return prisma.calendarTask.create({
       data: {
@@ -620,6 +625,7 @@ export class CalendarRepository {
         title: data.title,
         details: data.details ?? null,
         dueDate: data.dueDate ?? null,
+        priority: data.priority ?? "MEDIUM",
       },
     });
   }
@@ -630,6 +636,7 @@ export class CalendarRepository {
       title?: string;
       details?: string | null;
       dueDate?: Date | null;
+      priority?: string;
       isCompleted?: boolean;
     },
   ) {
@@ -637,6 +644,7 @@ export class CalendarRepository {
     if (data.title !== undefined) updateData.title = data.title;
     if (data.details !== undefined) updateData.details = data.details;
     if (data.dueDate !== undefined) updateData.dueDate = data.dueDate;
+    if (data.priority !== undefined) updateData.priority = data.priority;
     if (data.isCompleted !== undefined) {
       updateData.isCompleted = data.isCompleted;
       updateData.completedAt = data.isCompleted ? new Date() : null;

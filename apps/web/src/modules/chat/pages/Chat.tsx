@@ -15,7 +15,7 @@ export const Chat: React.FC = () => {
   // Initialize real-time chat socket synchronization
   useChatSync();
 
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [isFullscreen, setIsFullscreen] = useState(false);
   const {
     activeConversationId,
@@ -35,10 +35,17 @@ export const Chat: React.FC = () => {
   useEffect(() => {
     const convoId =
       searchParams.get("conversationId") || searchParams.get("c");
-    if (convoId && convoId !== activeConversationId) {
+    if (!convoId) return;
+
+    if (useChatStore.getState().activeConversationId !== convoId) {
       setActiveConversationId(convoId);
     }
-  }, [searchParams, activeConversationId, setActiveConversationId]);
+
+    const next = new URLSearchParams(searchParams);
+    next.delete("conversationId");
+    next.delete("c");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setActiveConversationId, setSearchParams]);
 
   // Keyboard navigation shortcuts: Escape and ArrowUp / ArrowDown
   useEffect(() => {

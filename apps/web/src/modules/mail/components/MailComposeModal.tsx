@@ -19,11 +19,13 @@ import { cn } from "@/lib/utils";
 export interface MailComposeModalProps {
   isOpen: boolean;
   onClose: () => void;
+  initialTo?: string | null;
 }
 
 export const MailComposeModal: React.FC<MailComposeModalProps> = ({
   isOpen,
   onClose,
+  initialTo,
 }) => {
   const queryClient = useQueryClient();
   const [isMinimized, setIsMinimized] = useState(false);
@@ -48,6 +50,17 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  React.useEffect(() => {
+    if (isOpen && initialTo) {
+      const cleaned = initialTo.trim();
+      if (cleaned) {
+        setToRecipients((prev) =>
+          prev.includes(cleaned) ? prev : [...prev, cleaned],
+        );
+      }
+    }
+  }, [isOpen, initialTo]);
 
   if (!isOpen) return null;
 

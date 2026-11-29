@@ -106,6 +106,7 @@ model CalendarTask {
   title       String    @db.VarChar(255)
   details     String?   @db.Text
   dueDate     DateTime? @map("due_date") @db.Timestamptz(6)
+  priority    String    @default("MEDIUM") @db.VarChar(20)
   isCompleted Boolean   @default(false) @map("is_completed")
   completedAt DateTime? @map("completed_at") @db.Timestamptz(6)
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -114,6 +115,7 @@ model CalendarTask {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, dueDate])
+  @@index([userId, isCompleted, dueDate])
   @@map("calendar_tasks")
 }
 

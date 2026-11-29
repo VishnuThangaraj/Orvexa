@@ -27,7 +27,7 @@ interface CalendarState {
   selectedCalendarIds: string[];
   isSidebarOpen: boolean;
   isRightPanelOpen: boolean;
-  activeRightPanelTab: "tasks" | "keep" | "contacts" | "maps" | null;
+  activeRightPanelTab: "tasks" | "contacts" | null;
   activeTopTab: "calendar" | "tasks";
   searchQuery: string;
   isLoading: boolean;
@@ -44,7 +44,7 @@ interface CalendarState {
   setSearchQuery: (query: string) => void;
   setSidebarOpen: (open: boolean | ((prev: boolean) => boolean)) => void;
   setRightPanelOpen: (open: boolean | ((prev: boolean) => boolean)) => void;
-  setActiveRightPanelTab: (tab: "tasks" | "keep" | "contacts" | "maps" | null) => void;
+  setActiveRightPanelTab: (tab: "tasks" | "contacts" | null) => void;
   setActiveTopTab: (tab: "calendar" | "tasks") => void;
   setSelectedEvent: (event: CalendarEvent | null) => void;
   openCreateModal: (initial?: Partial<CreateEventInput>) => void;
@@ -309,24 +309,92 @@ export const useCalendarStore = create<CalendarState>((set, get) => ({
   },
 
   createTask: async (data) => {
-    const task = await calendarApi.createTask(data);
-    get().fetchTasks();
-    return task;
+    const tempId = `temp-${Date.now()}`;
+    const now = new Date().toISOString();
+    const optimisticTask: CalendarTask = {
+      id: tempId,
+      userId: "",
+      title: data.title,
+      details: data.details ?? null,
+      dueDate: data.dueDate ?? null,
+      priority: data.priority ?? "MEDIUM",
+      isCompleted: false,
+      completedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const previousTasks = get().tasks;
+    set({ tasks: [optimisticTask, ...previousTasks] });
+
+    try {
+      const task = await calendarApi.createTask(data);
+      set((state) => ({
+        tasks: state.tasks.map((t) => (t.id === tempId ? task : t)),
+      }));
+      return task;
+    } catch (err) {
+      set({ tasks: previousTasks });
+      throw err;
+    }
   },
 
   updateTask: async (id, data) => {
-    const task = await calendarApi.updateTask(id, data);
-    get().fetchTasks();
-    return task;
+    const previousTasks = get().tasks;
+    set((state) => ({
+      tasks: state.tasks.map((t) =>
+        t.id === id ? { ...t, ...data, updatedAt: new Date().toISOString() } : t,
+      ),
+    }));
+
+    try {
+      const task = await calendarApi.updateTask(id, data);
+      set((state) => ({
+        tasks: state.tasks.map((t) => (t.id === id ? task : t)),
+      }));
+      return task;
+    } catch (err) {
+      set({ tasks: previousTasks });
+      throw err;
+    }
   },
 
   toggleTaskCompleted: async (id, isCompleted) => {
-    await calendarApi.updateTask(id, { isCompleted });
-    get().fetchTasks();
+    const previousTasks = get().tasks;
+    set((state) => ({
+      tasks: state.tasks.map((t) =>
+        t.id === id
+          ? {
+              ...t,
+              isCompleted,
+              completedAt: isCompleted ? new Date().toISOString() : null,
+            }
+          : t,
+      ),
+    }));
+
+    try {
+      const updated = await calendarApi.updateTask(id, { isCompleted });
+      set((state) => ({
+        tasks: state.tasks.map((t) => (t.id === id ? updated : t)),
+      }));
+    } catch (err) {
+      set({ tasks: previousTasks });
+      throw err;
+    }
   },
 
   deleteTask: async (id) => {
-    await calendarApi.deleteTask(id);
-    get().fetchTasks();
+    const previousTasks = get().tasks;
+    set((state) => ({
+      tasks: state.tasks.filter((t) => t.id !== id),
+    }));
+
+    try {
+      await calendarApi.deleteTask(id);
+    } catch (err) {
+      set({ tasks: previousTasks });
+      throw err;
+    }
   },
 }));

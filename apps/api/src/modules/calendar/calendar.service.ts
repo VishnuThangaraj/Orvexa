@@ -259,6 +259,7 @@ export class CalendarService {
           ? task.dueDate.toISOString()
           : String(task.dueDate)
         : null,
+      priority: task.priority ?? "MEDIUM",
       isCompleted: Boolean(task.isCompleted),
       completedAt: task.completedAt
         ? task.completedAt instanceof Date
@@ -777,6 +778,7 @@ export class CalendarService {
       title: dto.title,
       details: dto.details,
       dueDate,
+      priority: dto.priority,
     });
 
     return this.formatTask(task);
@@ -793,6 +795,7 @@ export class CalendarService {
       title: dto.title,
       details: dto.details,
       dueDate,
+      priority: dto.priority,
       isCompleted: dto.isCompleted,
     });
 

@@ -1,5 +1,5 @@
 import React from "react";
-import { Clock } from "lucide-react";
+import { Archive } from "lucide-react";
 import useSnoozed from "../../hooks/use-mail.snoozed";
 import { useMailStore } from "../../store/mail.store";
 import MailCategoryView from "./MailCategoryView";
@@ -15,7 +15,7 @@ const MailSnoozed: React.FC = () => {
       isLoading={isLoading}
       isError={isError}
       error={error}
-      emptyIcon={Clock}
+      emptyIcon={Archive}
       emptyTitle="No archived messages"
       emptyDescription="Messages you archive will appear here."
       errorLabel="Error loading archived messages"
