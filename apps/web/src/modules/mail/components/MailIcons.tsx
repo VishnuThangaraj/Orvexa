@@ -232,3 +232,24 @@ export const SlidersTuneIcon: React.FC<MailIconProps> = ({
 
 export const GmailLogo = OrvexaMailLogo;
 
+/**
+ * Material Design / Gmail Label Tag Arrow Icon
+ */
+export const GmailLabelIcon: React.FC<
+  MailIconProps & { filled?: boolean }
+> = ({ size = 18, filled = true, className = "", ...props }) => (
+  <svg
+    viewBox="0 0 24 24"
+    width={size}
+    height={size}
+    fill={filled ? "currentColor" : "none"}
+    stroke={filled ? "none" : "currentColor"}
+    strokeWidth={filled ? 0 : 1.75}
+    className={cn("shrink-0", className)}
+    aria-hidden="true"
+    {...props}
+  >
+    <path d="M17.63 5.84C17.27 5.33 16.67 5 16 5L5 5.01C3.9 5.01 3 5.9 3 7v10c0 1.1.9 1.99 2 1.99L16 19c.67 0 1.27-.33 1.63-.84L22 12l-4.37-6.16z" />
+  </svg>
+);
+

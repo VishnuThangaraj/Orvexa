@@ -1,22 +1,32 @@
-import React, { useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   Archive,
   ChevronLeft,
   ChevronRight,
+  FolderInput,
   RotateCw,
   MoreVertical,
+  Tag,
   Trash2,
   MailOpen,
   Mail as MailUnreadIcon,
   ChevronDown,
+  X,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useMailStore } from "../store/mail.store";
 import { mailKeys } from "../hooks/use-mail.inbox";
+import { useBatchUpdateLabels, useLabels } from "../hooks/use-mail.labels";
+import { getLabelIdFromCategory } from "../constants/mail.constants";
 import { mailApi } from "../api/mail.api";
 import { useAuthStore } from "@/modules/auth/store/auth.store";
-import type { FetchInboxOptions, FetchInboxResult } from "../types";
+import type {
+  FetchInboxOptions,
+  FetchInboxResult,
+  MailLabelWithCounts,
+} from "../types";
+import LabelPickerPopover from "./labels/LabelPickerPopover";
 import { cn } from "@/lib/utils";
 
 export interface MailPaginationProps {
@@ -78,15 +88,32 @@ const MailPagination: React.FC<MailPaginationProps> = ({
   const activeLimit = controlledLimit ?? storeLimit;
 
   const currentCategory = activeCategory || "inbox";
+  const activeLabelId = getLabelIdFromCategory(currentCategory);
   const fetchFn = queryFnMap[currentCategory] || mailApi.getInbox;
 
+  const { data: allLabels = [] } = useLabels();
+  const activeLabelObj = activeLabelId
+    ? allLabels.find((l) => l.id === activeLabelId)
+    : undefined;
+
   const { data, refetch, isFetching } = useQuery({
-    queryKey: [
-      ...mailKeys.all,
-      currentCategory,
-      { page: activePage, limit: activeLimit },
-    ],
-    queryFn: () => fetchFn({ page: activePage, limit: activeLimit }),
+    queryKey: activeLabelId
+      ? mailKeys.labelMessages(activeLabelId, {
+          page: activePage,
+          limit: activeLimit,
+        })
+      : [
+          ...mailKeys.all,
+          currentCategory,
+          { page: activePage, limit: activeLimit },
+        ],
+    queryFn: () =>
+      activeLabelId
+        ? mailApi.getLabelMessages(activeLabelId, {
+            page: activePage,
+            limit: activeLimit,
+          })
+        : fetchFn({ page: activePage, limit: activeLimit }),
     enabled: isAuthenticated,
   });
 
@@ -159,7 +186,30 @@ const MailPagination: React.FC<MailPaginationProps> = ({
   };
 
   const [showSelectMenu, setShowSelectMenu] = useState(false);
+  const [activePopover, setActivePopover] = useState<"labels" | "move" | null>(
+    null,
+  );
   const [isMutating, setIsMutating] = useState(false);
+  const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const batchUpdateLabelsMutation = useBatchUpdateLabels();
+
+  const showToast = (msg: string) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setFeedbackToast(msg);
+    toastTimerRef.current = setTimeout(() => {
+      setFeedbackToast(null);
+    }, 2600);
+  };
+
+  const selectedLabelSets = useMemo(() => {
+    const msgs = data?.messages || [];
+    const selectedMsgs = msgs.filter((m) => selectedIds.includes(m.id));
+    return selectedMsgs.map(
+      (m) => new Set((m.labels || []).map((l) => l.id)),
+    );
+  }, [data?.messages, selectedIds]);
 
   const handleBatchUpdate = async (updates: {
     isArchived?: boolean;
@@ -174,6 +224,73 @@ const MailPagination: React.FC<MailPaginationProps> = ({
       await queryClient.invalidateQueries({ queryKey: mailKeys.all });
     } catch (err) {
       console.error("Failed to batch update mail state:", err);
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
+  const handleBatchLabels = async ({
+    addLabelIds,
+    removeLabelIds,
+  }: {
+    addLabelIds: string[];
+    removeLabelIds: string[];
+  }) => {
+    if (selectedIds.length === 0 || isMutating) return;
+    setIsMutating(true);
+    try {
+      await batchUpdateLabelsMutation.mutateAsync({
+        messageIds: selectedIds,
+        addLabelIds,
+        removeLabelIds,
+        applyToThread: true,
+      });
+      showToast("Labels updated");
+    } catch (err) {
+      console.error("Failed to batch update labels:", err);
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
+  const handleBatchMoveToLabel = async (label: MailLabelWithCounts) => {
+    if (selectedIds.length === 0 || isMutating) return;
+    setIsMutating(true);
+    try {
+      await batchUpdateLabelsMutation.mutateAsync({
+        messageIds: selectedIds,
+        addLabelIds: [label.id],
+        applyToThread: true,
+      });
+      await mailApi.batchUpdateState(selectedIds, {
+        isArchived: true,
+        isTrashed: false,
+      });
+      clearSelection();
+      await queryClient.invalidateQueries({ queryKey: mailKeys.all });
+      showToast(`Moved to "${label.name}"`);
+    } catch (err) {
+      console.error("Failed to move messages to label:", err);
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
+  const handleRemoveCurrentLabel = async () => {
+    if (!activeLabelId || selectedIds.length === 0 || isMutating) return;
+    setIsMutating(true);
+    try {
+      await batchUpdateLabelsMutation.mutateAsync({
+        messageIds: selectedIds,
+        removeLabelIds: [activeLabelId],
+        applyToThread: true,
+      });
+      clearSelection();
+      showToast(
+        `Removed label "${activeLabelObj?.name ?? "Label"}"`,
+      );
+    } catch (err) {
+      console.error("Failed to remove label from selection:", err);
     } finally {
       setIsMutating(false);
     }
@@ -203,6 +320,13 @@ const MailPagination: React.FC<MailPaginationProps> = ({
       {(showSpinning || isMutating) && (
         <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#d3e3fd] dark:bg-[#004a77]/40 overflow-hidden z-10">
           <div className="h-full bg-[#0b57d0] dark:bg-[#a8c7fa] w-full animate-pulse" />
+        </div>
+      )}
+
+      {/* Toast Feedback Banner */}
+      {feedbackToast && (
+        <div className="absolute bottom-[-40px] left-6 z-50 px-3.5 py-1.5 bg-[#303134] dark:bg-[#e3e3e3] text-white dark:text-[#1f1f1f] text-xs font-medium rounded-xl shadow-lg">
+          {feedbackToast}
         </div>
       )}
 
@@ -325,6 +449,81 @@ const MailPagination: React.FC<MailPaginationProps> = ({
             >
               <MailUnreadIcon className="size-4" />
             </button>
+
+            {currentCategory !== "drafts" && (
+              <>
+                <div className="h-5 w-px bg-[#dadce0] dark:bg-[#3c4043] mx-0.5" />
+
+                {/* Labels Picker */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    disabled={isMutating}
+                    onClick={() =>
+                      setActivePopover((prev) =>
+                        prev === "labels" ? null : "labels",
+                      )
+                    }
+                    title="Labels"
+                    aria-label="Labels"
+                    className="p-2 rounded-full text-[#444746] dark:text-[#c4c7c5] hover:text-[#1f1f1f] dark:hover:text-white hover:bg-[#f2f6fc] dark:hover:bg-[#282a2c] transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <Tag className="size-4" />
+                  </button>
+                  {activePopover === "labels" && (
+                    <LabelPickerPopover
+                      mode="label"
+                      targetLabelSets={selectedLabelSets}
+                      isSubmitting={isMutating}
+                      onApplyLabels={handleBatchLabels}
+                      onClose={() => setActivePopover(null)}
+                    />
+                  )}
+                </div>
+
+                {/* Move to Picker */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    disabled={isMutating}
+                    onClick={() =>
+                      setActivePopover((prev) =>
+                        prev === "move" ? null : "move",
+                      )
+                    }
+                    title="Move to"
+                    aria-label="Move to"
+                    className="p-2 rounded-full text-[#444746] dark:text-[#c4c7c5] hover:text-[#1f1f1f] dark:hover:text-white hover:bg-[#f2f6fc] dark:hover:bg-[#282a2c] transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <FolderInput className="size-4" />
+                  </button>
+                  {activePopover === "move" && (
+                    <LabelPickerPopover
+                      mode="move"
+                      isSubmitting={isMutating}
+                      onMoveToLabel={handleBatchMoveToLabel}
+                      onMoveToTrash={() => handleBatchUpdate({ isTrashed: true })}
+                      onClose={() => setActivePopover(null)}
+                    />
+                  )}
+                </div>
+
+                {/* Remove current label button when viewing a label */}
+                {activeLabelId && (
+                  <button
+                    type="button"
+                    disabled={isMutating}
+                    onClick={handleRemoveCurrentLabel}
+                    title={`Remove label "${activeLabelObj?.name ?? "Label"}"`}
+                    aria-label={`Remove label ${activeLabelObj?.name ?? "Label"}`}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium text-[#444746] dark:text-[#c4c7c5] hover:text-[#1f1f1f] dark:hover:text-white hover:bg-[#f2f6fc] dark:hover:bg-[#282a2c] transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <X className="size-3.5" />
+                    <span className="hidden sm:inline">Remove label</span>
+                  </button>
+                )}
+              </>
+            )}
           </div>
         ) : (
           <div className="flex items-center gap-0.5 ml-0.5">

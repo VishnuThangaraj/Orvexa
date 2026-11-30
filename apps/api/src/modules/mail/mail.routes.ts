@@ -5,12 +5,17 @@ import { authorize } from "../../middleware/authorize.middleware.js";
 import { validate } from "../../middleware/validate.middleware.js";
 import {
   attachmentIdParamSchema,
+  batchUpdateLabelsSchema,
   batchUpdateStateSchema,
+  createLabelSchema,
   fetchInboxQuerySchema,
+  labelIdParamSchema,
   messageIdParamSchema,
   sendMailSchema,
   threadParamSchema,
+  updateLabelSchema,
   updateMessageStateSchema,
+  updateThreadLabelsSchema,
 } from "./mail.validation.js";
 import { mailAttachmentUpload } from "../../middleware/upload.middleware.js";
 
@@ -141,6 +146,71 @@ router.post(
   authorize("ADMIN", "MEMBER"),
   validate(batchUpdateStateSchema, "body"),
   mailController.batchUpdateState,
+);
+
+// batch add/remove labels on messages (thread-scoped by default)
+router.post(
+  "/messages/batch-labels",
+  authenticate,
+  authorize("ADMIN", "MEMBER"),
+  validate(batchUpdateLabelsSchema, "body"),
+  mailController.batchUpdateLabels,
+);
+
+// add/remove labels on a conversation thread
+router.patch(
+  "/threads/:threadId/labels",
+  authenticate,
+  authorize("ADMIN", "MEMBER"),
+  validate(threadParamSchema, "params"),
+  validate(updateThreadLabelsSchema, "body"),
+  mailController.updateThreadLabels,
+);
+
+// list user labels with counts
+router.get(
+  "/labels",
+  authenticate,
+  authorize("ADMIN", "MEMBER"),
+  mailController.fetchLabels,
+);
+
+// create a new user label
+router.post(
+  "/labels",
+  authenticate,
+  authorize("ADMIN", "MEMBER"),
+  validate(createLabelSchema, "body"),
+  mailController.createLabel,
+);
+
+// update a user label
+router.patch(
+  "/labels/:id",
+  authenticate,
+  authorize("ADMIN", "MEMBER"),
+  validate(labelIdParamSchema, "params"),
+  validate(updateLabelSchema, "body"),
+  mailController.updateLabel,
+);
+
+// delete a user label
+router.delete(
+  "/labels/:id",
+  authenticate,
+  authorize("ADMIN", "MEMBER"),
+  validate(labelIdParamSchema, "params"),
+  mailController.deleteLabel,
+);
+
+// fetch messages filtered by a specific label
+router.get(
+  "/labels/:id/messages",
+  authenticate,
+  authorize("ADMIN", "MEMBER"),
+  validate(labelIdParamSchema, "params"),
+  validate(fetchInboxQuerySchema, "query"),
+  mailController.fetchByLabel,
 );
 
 export default router;

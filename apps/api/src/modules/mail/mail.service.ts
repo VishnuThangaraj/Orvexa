@@ -3,17 +3,22 @@ import MailRepository from "./mail.repository.js";
 import { uploadBufferToCloudinary } from "../../infrastructure/cloudinary/cloudinary.service.js";
 import type {
   AttachmentInput,
+  BatchUpdateLabelsData,
   CloudinaryResourceType,
+  CreateLabelInputData,
   FetchInboxOptions,
   FetchInboxResult,
   FetchThreadResult,
   FormattedInboxMessage,
   FormattedThreadMessage,
   MailCountsResult,
+  MailLabelWithCounts,
   MailRecipientType,
   MessageStateUpdate,
   RawAttachmentMetadata,
   SendMailServiceParams,
+  ThreadLabelsUpdateData,
+  UpdateLabelInputData,
 } from "./mail.types.js";
 
 class MailService {
@@ -395,8 +400,39 @@ class MailService {
           format: a.asset.format,
           secureUrl: a.asset.secureUrl,
         })),
+        labels: (msg.messageLabels || []).map((ml: any) => ({
+          id: ml.label.id.toString(),
+          name: ml.label.name,
+          color: ml.label.color,
+        })),
       };
     });
+  }
+
+  private async requireActiveUser(userId: bigint) {
+    const user = await this.mailRepository.findUserById(userId);
+    if (!user || !user.isActive) {
+      throw new AppError("User not found or inactive", 404);
+    }
+    return user;
+  }
+
+  private buildPaginatedResult(
+    userId: bigint,
+    result: { total: number; page: number; limit: number; messages: any[] },
+  ): FetchInboxResult {
+    const totalPages = Math.ceil(result.total / result.limit) || 1;
+    return {
+      messages: this.formatMessages(userId, result.messages),
+      pagination: {
+        total: result.total,
+        page: result.page,
+        limit: result.limit,
+        totalPages,
+        hasNextPage: result.page < totalPages,
+        hasPrevPage: result.page > 1,
+      },
+    };
   }
 
   // Helper to format MailDraft records into standard FormattedInboxMessage
@@ -446,6 +482,7 @@ class MailService {
           format: a.asset.format,
           secureUrl: a.asset.secureUrl,
         })),
+        labels: [],
       };
     });
   }
@@ -808,6 +845,300 @@ class MailService {
 
     return {
       count: result.count,
+    };
+  }
+
+  // Fetch all labels for a user with unread & total message counts
+  async fetchLabels(userId: bigint): Promise<MailLabelWithCounts[]> {
+    await this.requireActiveUser(userId);
+    const labels = await this.mailRepository.findLabelsWithCounts(userId);
+    return labels.map((l) => ({
+      id: l.id.toString(),
+      name: l.name,
+      color: l.color,
+      createdAt: l.createdAt,
+      unreadCount: l.unreadCount,
+      totalCount: l.totalCount,
+    }));
+  }
+
+  // Create a new label for the user
+  async createLabel(
+    userId: bigint,
+    input: CreateLabelInputData,
+  ): Promise<MailLabelWithCounts> {
+    await this.requireActiveUser(userId);
+    const normalizedName = input.name.trim();
+    const existing = await this.mailRepository.findLabelByNameInsensitive(
+      userId,
+      normalizedName,
+    );
+    if (existing) {
+      throw new AppError(
+        `A label named '${normalizedName}' already exists`,
+        409,
+      );
+    }
+
+    const created = await this.mailRepository.createLabel(userId, {
+      name: normalizedName,
+      color: input.color ?? null,
+    });
+
+    return {
+      id: created.id.toString(),
+      name: created.name,
+      color: created.color,
+      createdAt: created.createdAt,
+      unreadCount: 0,
+      totalCount: 0,
+    };
+  }
+
+  // Update label name and/or color
+  async updateLabel(
+    userId: bigint,
+    labelId: bigint,
+    input: UpdateLabelInputData,
+  ): Promise<MailLabelWithCounts> {
+    await this.requireActiveUser(userId);
+    const existing = await this.mailRepository.findLabelById(userId, labelId);
+    if (!existing) {
+      throw new AppError("Label not found", 404);
+    }
+
+    const updatePayload: UpdateLabelInputData = {};
+    if (input.name !== undefined) {
+      const normalizedName = input.name.trim();
+      const duplicate = await this.mailRepository.findLabelByNameInsensitive(
+        userId,
+        normalizedName,
+        labelId,
+      );
+      if (duplicate) {
+        throw new AppError(
+          `A label named '${normalizedName}' already exists`,
+          409,
+        );
+      }
+      updatePayload.name = normalizedName;
+    }
+
+    if (input.color !== undefined) {
+      updatePayload.color = input.color;
+    }
+
+    const updated = await this.mailRepository.updateLabel(labelId, updatePayload);
+    const allWithCounts = await this.mailRepository.findLabelsWithCounts(userId);
+    const matched = allWithCounts.find((l) => l.id === updated.id);
+
+    return {
+      id: updated.id.toString(),
+      name: updated.name,
+      color: updated.color,
+      createdAt: updated.createdAt,
+      unreadCount: matched?.unreadCount ?? 0,
+      totalCount: matched?.totalCount ?? 0,
+    };
+  }
+
+  // Delete a label owned by the user
+  async deleteLabel(userId: bigint, labelId: bigint) {
+    await this.requireActiveUser(userId);
+    const result = await this.mailRepository.deleteLabel(userId, labelId);
+    if (result.count === 0) {
+      throw new AppError("Label not found", 404);
+    }
+    return { id: labelId.toString(), deleted: true };
+  }
+
+  // Fetch non-trashed messages carrying a specific label
+  async fetchByLabel(
+    userId: bigint,
+    labelId: bigint,
+    options: FetchInboxOptions = {},
+  ): Promise<FetchInboxResult> {
+    await this.requireActiveUser(userId);
+    const label = await this.mailRepository.findLabelById(userId, labelId);
+    if (!label) {
+      throw new AppError("Label not found", 404);
+    }
+
+    const result = await this.mailRepository.fetchMessagesByLabel(
+      userId,
+      labelId,
+      options,
+    );
+    return this.buildPaginatedResult(userId, result);
+  }
+
+  private async validateLabelOwnership(
+    userId: bigint,
+    addLabelIds: bigint[],
+    removeLabelIds: bigint[],
+  ) {
+    const addSet = new Set(addLabelIds.map((id) => id.toString()));
+    for (const rId of removeLabelIds) {
+      if (addSet.has(rId.toString())) {
+        throw new AppError(
+          "A label cannot be both added and removed in the same request",
+          400,
+        );
+      }
+    }
+
+    const uniqueLabelIds = Array.from(
+      new Set([...addLabelIds, ...removeLabelIds].map((id) => id.toString())),
+    ).map((id) => BigInt(id));
+
+    if (uniqueLabelIds.length === 0) {
+      return;
+    }
+
+    const ownedLabels = await this.mailRepository.findLabelsByIds(
+      userId,
+      uniqueLabelIds,
+    );
+    if (ownedLabels.length !== uniqueLabelIds.length) {
+      throw new AppError("One or more labels were not found", 404);
+    }
+  }
+
+  // Apply and/or remove labels on one or multiple messages (thread-scoped by default)
+  async batchUpdateMessageLabels(
+    userId: bigint,
+    data: BatchUpdateLabelsData,
+  ) {
+    await this.requireActiveUser(userId);
+
+    const uniqueMsgIds = Array.from(
+      new Set(data.messageIds.map((id) => id.toString())),
+    ).map((id) => BigInt(id));
+    const addLabelIds = Array.from(
+      new Set((data.addLabelIds ?? []).map((id) => id.toString())),
+    ).map((id) => BigInt(id));
+    const removeLabelIds = Array.from(
+      new Set((data.removeLabelIds ?? []).map((id) => id.toString())),
+    ).map((id) => BigInt(id));
+
+    await this.validateLabelOwnership(userId, addLabelIds, removeLabelIds);
+
+    const messages =
+      await this.mailRepository.findMessagesWithParticipation(uniqueMsgIds);
+    if (messages.length !== uniqueMsgIds.length) {
+      throw new AppError("One or more messages were not found", 404);
+    }
+
+    for (const msg of messages) {
+      const isParticipant =
+        msg.senderId === userId ||
+        msg.recipients.some((r) => r.userId === userId);
+      if (!isParticipant) {
+        throw new AppError(
+          "You do not have permission to label one or more selected messages",
+          403,
+        );
+      }
+    }
+
+    let targetMessageIds = uniqueMsgIds;
+    if (data.applyToThread !== false) {
+      const threadIds = Array.from(
+        new Set(messages.map((m) => (m.threadId ?? m.id).toString())),
+      ).map((id) => BigInt(id));
+      targetMessageIds =
+        await this.mailRepository.findParticipantMessageIdsInThreads(
+          userId,
+          threadIds,
+        );
+    }
+
+    const result = await this.mailRepository.applyLabelChanges(
+      userId,
+      targetMessageIds,
+      addLabelIds,
+      removeLabelIds,
+    );
+
+    return {
+      targetMessageCount: targetMessageIds.length,
+      added: result.added,
+      removed: result.removed,
+    };
+  }
+
+  // Apply and/or remove labels across all participant messages in a thread
+  async updateThreadLabels(
+    userId: bigint,
+    targetId: bigint,
+    data: ThreadLabelsUpdateData,
+  ) {
+    await this.requireActiveUser(userId);
+
+    const addLabelIds = Array.from(
+      new Set((data.addLabelIds ?? []).map((id) => id.toString())),
+    ).map((id) => BigInt(id));
+    const removeLabelIds = Array.from(
+      new Set((data.removeLabelIds ?? []).map((id) => id.toString())),
+    ).map((id) => BigInt(id));
+
+    await this.validateLabelOwnership(userId, addLabelIds, removeLabelIds);
+
+    const threadData = await this.mailRepository.findThreadMessages(
+      userId,
+      targetId,
+    );
+    if (!threadData || threadData.messages.length === 0) {
+      throw new AppError("Conversation thread not found", 404);
+    }
+
+    const participantMessages = threadData.messages.filter(
+      (msg: any) =>
+        msg.senderId === userId ||
+        msg.recipients.some((r: any) => r.userId === userId),
+    );
+
+    if (participantMessages.length === 0) {
+      throw new AppError(
+        "You do not have permission to modify labels on this conversation",
+        403,
+      );
+    }
+
+    const targetMessageIds = participantMessages.map((m: any) => m.id);
+    const result = await this.mailRepository.applyLabelChanges(
+      userId,
+      targetMessageIds,
+      addLabelIds,
+      removeLabelIds,
+    );
+
+    const refreshedThread = await this.mailRepository.findThreadMessages(
+      userId,
+      threadData.threadId,
+    );
+    const uniqueLabelsMap = new Map<
+      string,
+      { id: string; name: string; color: string | null }
+    >();
+    for (const msg of refreshedThread?.messages ?? []) {
+      for (const ml of msg.messageLabels ?? []) {
+        const lid = ml.label.id.toString();
+        if (!uniqueLabelsMap.has(lid)) {
+          uniqueLabelsMap.set(lid, {
+            id: lid,
+            name: ml.label.name,
+            color: ml.label.color,
+          });
+        }
+      }
+    }
+
+    return {
+      threadId: threadData.threadId.toString(),
+      added: result.added,
+      removed: result.removed,
+      labels: Array.from(uniqueLabelsMap.values()),
     };
   }
 }

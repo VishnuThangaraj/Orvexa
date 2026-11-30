@@ -2,8 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   attachmentIdParamSchema,
+  batchUpdateLabelsSchema,
+  createLabelSchema,
   fetchInboxQuerySchema,
+  labelIdParamSchema,
   sendMailSchema,
+  updateLabelSchema,
+  updateThreadLabelsSchema,
 } from "../../src/modules/mail/mail.validation.js";
 
 test("sendMailSchema validates recipients correctly", () => {
@@ -161,4 +166,56 @@ test("fetchInboxQuerySchema validates pagination and filters correctly", () => {
   const invalidLimit = fetchInboxQuerySchema.safeParse({ limit: "-5" });
   assert.equal(invalidLimit.success, false);
 });
+
+test("label validation schemas validate create, update, params, and batch assignment", () => {
+  const validParam = labelIdParamSchema.safeParse({ id: "42" });
+  assert.equal(validParam.success, true);
+
+  const invalidParam = labelIdParamSchema.safeParse({ id: "abc" });
+  assert.equal(invalidParam.success, false);
+
+  const validCreate = createLabelSchema.safeParse({
+    name: "  Project Alpha  ",
+    color: "#1a73e8",
+  });
+  assert.equal(validCreate.success, true);
+  if (validCreate.success) {
+    assert.equal(validCreate.data.name, "Project Alpha");
+    assert.equal(validCreate.data.color, "#1a73e8");
+  }
+
+  const invalidEmptyName = createLabelSchema.safeParse({ name: "   " });
+  assert.equal(invalidEmptyName.success, false);
+
+  const invalidColor = createLabelSchema.safeParse({
+    name: "Work",
+    color: "blue",
+  });
+  assert.equal(invalidColor.success, false);
+
+  const emptyUpdate = updateLabelSchema.safeParse({});
+  assert.equal(emptyUpdate.success, false);
+
+  const clearColorUpdate = updateLabelSchema.safeParse({ color: null });
+  assert.equal(clearColorUpdate.success, true);
+
+  const validBatchLabels = batchUpdateLabelsSchema.safeParse({
+    messageIds: ["1", "2"],
+    addLabelIds: ["10"],
+  });
+  assert.equal(validBatchLabels.success, true);
+  if (validBatchLabels.success) {
+    assert.equal(validBatchLabels.data.applyToThread, true);
+    assert.deepEqual(validBatchLabels.data.removeLabelIds, []);
+  }
+
+  const emptyBatchLabels = batchUpdateLabelsSchema.safeParse({
+    messageIds: ["1"],
+  });
+  assert.equal(emptyBatchLabels.success, false);
+
+  const emptyThreadLabels = updateThreadLabelsSchema.safeParse({});
+  assert.equal(emptyThreadLabels.success, false);
+});
+
 

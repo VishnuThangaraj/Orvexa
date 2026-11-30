@@ -1,38 +1,50 @@
-import React, { useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Archive,
   OctagonAlert,
   Trash2,
   Mail,
-  Clock,
   SquareCheck,
   FolderInput,
   Tag,
   MoreVertical,
   ChevronLeft,
   ChevronRight,
+  X,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMailStore } from "../../store/mail.store";
 import { mailApi } from "../../api/mail.api";
 import { mailKeys } from "../../hooks/use-mail.inbox";
+import { useLabels, useUpdateThreadLabels } from "../../hooks/use-mail.labels";
+import { getLabelIdFromCategory } from "../../constants/mail.constants";
+import type { MailLabelSummary, MailLabelWithCounts } from "../../types";
+import LabelPickerPopover from "../labels/LabelPickerPopover";
 import { cn } from "@/lib/utils";
 
 export interface MailThreadToolbarProps {
   className?: string;
   onBack?: () => void;
   messageId?: string;
+  threadId?: string;
+  threadLabels?: MailLabelSummary[];
+  threadLabelSets?: Array<Set<string>>;
 }
 
 export const MailThreadToolbar: React.FC<MailThreadToolbarProps> = ({
   className,
   onBack,
   messageId,
+  threadId,
+  threadLabels = [],
+  threadLabelSets,
 }) => {
   const queryClient = useQueryClient();
   const {
     activeMessageId,
+    activeThreadId,
+    openedFromCategory,
     closeThread,
     currentMessageIndex,
     currentCategoryList,
@@ -44,12 +56,32 @@ export const MailThreadToolbar: React.FC<MailThreadToolbarProps> = ({
     "more" | "labels" | "move" | null
   >(null);
   const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const updateThreadLabelsMutation = useUpdateThreadLabels();
+  const { data: allLabels = [] } = useLabels();
 
   const targetMsgId = messageId || activeMessageId;
+  const targetThreadId = threadId || activeThreadId;
+  const openedLabelId = getLabelIdFromCategory(openedFromCategory);
+  const openedLabelObj = openedLabelId
+    ? allLabels.find((l) => l.id === openedLabelId)
+    : undefined;
+  const hasOpenedLabel = Boolean(
+    openedLabelId && threadLabels.some((l) => l.id === openedLabelId),
+  );
+
+  const computedLabelSets = useMemo(() => {
+    if (threadLabelSets && threadLabelSets.length > 0) {
+      return threadLabelSets;
+    }
+    return [new Set(threadLabels.map((l) => l.id))];
+  }, [threadLabelSets, threadLabels]);
 
   const showToast = (message: string) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setFeedbackToast(message);
-    setTimeout(() => {
+    toastTimerRef.current = setTimeout(() => {
       setFeedbackToast(null);
     }, 2800);
   };
@@ -110,13 +142,61 @@ export const MailThreadToolbar: React.FC<MailThreadToolbarProps> = ({
     }
   };
 
-  const handleSnooze = async (hours: number) => {
-    setActiveMenu(null);
-    showToast(`Snoozed for ${hours} hours`);
-  };
-
   const handleAddToTasks = () => {
     showToast("Added to Orvexa Tasks");
+  };
+
+  const handleApplyThreadLabels = async ({
+    addLabelIds,
+    removeLabelIds,
+  }: {
+    addLabelIds: string[];
+    removeLabelIds: string[];
+  }) => {
+    if (!targetThreadId) return;
+    try {
+      await updateThreadLabelsMutation.mutateAsync({
+        threadId: targetThreadId,
+        payload: { addLabelIds, removeLabelIds },
+      });
+      showToast("Labels updated");
+    } catch (err) {
+      console.error("Failed to update thread labels:", err);
+    }
+  };
+
+  const handleMoveToLabel = async (label: MailLabelWithCounts) => {
+    if (!targetThreadId) return;
+    try {
+      await updateThreadLabelsMutation.mutateAsync({
+        threadId: targetThreadId,
+        payload: { addLabelIds: [label.id] },
+      });
+      if (targetMsgId) {
+        await mailApi.updateMessageState(targetMsgId, {
+          isArchived: true,
+          isTrashed: false,
+        });
+      }
+      await queryClient.invalidateQueries({ queryKey: mailKeys.all });
+      showToast(`Moved to "${label.name}"`);
+      handleBack();
+    } catch (err) {
+      console.error("Failed to move conversation to label:", err);
+    }
+  };
+
+  const handleRemoveOpenedLabel = async () => {
+    if (!targetThreadId || !openedLabelId) return;
+    try {
+      await updateThreadLabelsMutation.mutateAsync({
+        threadId: targetThreadId,
+        payload: { removeLabelIds: [openedLabelId] },
+      });
+      showToast(`Removed label "${openedLabelObj?.name ?? "Label"}"`);
+    } catch (err) {
+      console.error("Failed to remove label from thread:", err);
+    }
   };
 
   // Pagination bounds
@@ -145,8 +225,8 @@ export const MailThreadToolbar: React.FC<MailThreadToolbarProps> = ({
         <button
           type="button"
           onClick={handleBack}
-          title="Back to inbox"
-          aria-label="Back to inbox"
+          title="Back to list"
+          aria-label="Back to list"
           className="p-2 rounded-full text-[#444746] dark:text-[#c4c7c5] hover:text-[#1f1f1f] dark:hover:text-white hover:bg-[#f2f6fc] dark:hover:bg-[#282a2c] transition-colors cursor-pointer mr-1"
         >
           <ArrowLeft className="size-4.5" />
@@ -217,41 +297,24 @@ export const MailThreadToolbar: React.FC<MailThreadToolbarProps> = ({
         <div className="relative">
           <button
             type="button"
+            disabled={!targetThreadId || updateThreadLabelsMutation.isPending}
             onClick={() =>
               setActiveMenu((prev) => (prev === "move" ? null : "move"))
             }
             title="Move to"
             aria-label="Move to"
-            className="p-2 rounded-full text-[#444746] dark:text-[#c4c7c5] hover:text-[#1f1f1f] dark:hover:text-white hover:bg-[#f2f6fc] dark:hover:bg-[#282a2c] transition-colors cursor-pointer"
+            className="p-2 rounded-full text-[#444746] dark:text-[#c4c7c5] hover:text-[#1f1f1f] dark:hover:text-white hover:bg-[#f2f6fc] dark:hover:bg-[#282a2c] transition-colors cursor-pointer disabled:opacity-40"
           >
             <FolderInput className="size-4.5" />
           </button>
           {activeMenu === "move" && (
-            <div className="absolute left-0 mt-1.5 w-44 bg-white dark:bg-[#282a2c] border border-[#e1e3e1] dark:border-[#3c4043] rounded-xl shadow-lg py-1.5 z-30 text-xs text-[#1f1f1f] dark:text-[#e3e3e3]">
-              <div className="px-3 py-1 font-semibold text-[#747775] dark:text-[#9aa0a6] uppercase tracking-wider text-[10px]">
-                Move to
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveMenu(null);
-                  showToast("Moved to Spam");
-                }}
-                className="w-full text-left px-3 py-2 hover:bg-[#f2f6fc] dark:hover:bg-[#333639] cursor-pointer"
-              >
-                Spam
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveMenu(null);
-                  showToast("Moved to Trash");
-                }}
-                className="w-full text-left px-3 py-2 hover:bg-[#f2f6fc] dark:hover:bg-[#333639] cursor-pointer"
-              >
-                Trash
-              </button>
-            </div>
+            <LabelPickerPopover
+              mode="move"
+              isSubmitting={updateThreadLabelsMutation.isPending}
+              onMoveToLabel={handleMoveToLabel}
+              onMoveToTrash={handleDelete}
+              onClose={() => setActiveMenu(null)}
+            />
           )}
         </div>
 
@@ -259,36 +322,41 @@ export const MailThreadToolbar: React.FC<MailThreadToolbarProps> = ({
         <div className="relative">
           <button
             type="button"
+            disabled={!targetThreadId || updateThreadLabelsMutation.isPending}
             onClick={() =>
               setActiveMenu((prev) => (prev === "labels" ? null : "labels"))
             }
             title="Labels"
             aria-label="Labels"
-            className="p-2 rounded-full text-[#444746] dark:text-[#c4c7c5] hover:text-[#1f1f1f] dark:hover:text-white hover:bg-[#f2f6fc] dark:hover:bg-[#282a2c] transition-colors cursor-pointer"
+            className="p-2 rounded-full text-[#444746] dark:text-[#c4c7c5] hover:text-[#1f1f1f] dark:hover:text-white hover:bg-[#f2f6fc] dark:hover:bg-[#282a2c] transition-colors cursor-pointer disabled:opacity-40"
           >
             <Tag className="size-4.5" />
           </button>
           {activeMenu === "labels" && (
-            <div className="absolute left-0 mt-1.5 w-48 bg-white dark:bg-[#282a2c] border border-[#e1e3e1] dark:border-[#3c4043] rounded-xl shadow-lg py-1.5 z-30 text-xs text-[#1f1f1f] dark:text-[#e3e3e3]">
-              <div className="px-3 py-1 font-semibold text-[#747775] dark:text-[#9aa0a6] uppercase tracking-wider text-[10px]">
-                Labels
-              </div>
-              {["Work", "Personal", "Important", "Receipts"].map((label) => (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() => {
-                    setActiveMenu(null);
-                    showToast(`Label applied: ${label}`);
-                  }}
-                  className="w-full text-left px-3 py-2 hover:bg-[#f2f6fc] dark:hover:bg-[#333639] cursor-pointer flex items-center justify-between"
-                >
-                  <span>{label}</span>
-                </button>
-              ))}
-            </div>
+            <LabelPickerPopover
+              mode="label"
+              targetLabelSets={computedLabelSets}
+              isSubmitting={updateThreadLabelsMutation.isPending}
+              onApplyLabels={handleApplyThreadLabels}
+              onClose={() => setActiveMenu(null)}
+            />
           )}
         </div>
+
+        {/* Remove opened label quick button */}
+        {hasOpenedLabel && (
+          <button
+            type="button"
+            disabled={updateThreadLabelsMutation.isPending}
+            onClick={handleRemoveOpenedLabel}
+            title={`Remove label "${openedLabelObj?.name ?? "Label"}"`}
+            aria-label={`Remove label ${openedLabelObj?.name ?? "Label"}`}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium text-[#444746] dark:text-[#c4c7c5] hover:text-[#1f1f1f] dark:hover:text-white hover:bg-[#f2f6fc] dark:hover:bg-[#282a2c] transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <X className="size-3.5" />
+            <span className="hidden sm:inline">Remove label</span>
+          </button>
+        )}
 
         {/* More options menu */}
         <div className="relative">
@@ -304,48 +372,54 @@ export const MailThreadToolbar: React.FC<MailThreadToolbarProps> = ({
             <MoreVertical className="size-4.5" />
           </button>
           {activeMenu === "more" && (
-            <div className="absolute left-0 mt-1.5 w-48 bg-white dark:bg-[#282a2c] border border-[#e1e3e1] dark:border-[#3c4043] rounded-xl shadow-lg py-1.5 z-30 text-xs text-[#1f1f1f] dark:text-[#e3e3e3]">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveMenu(null);
-                  handleMarkUnread();
-                }}
-                className="w-full text-left px-3 py-2 hover:bg-[#f2f6fc] dark:hover:bg-[#333639] cursor-pointer"
-              >
-                Mark as unread
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveMenu(null);
-                  showToast("Marked as important");
-                }}
-                className="w-full text-left px-3 py-2 hover:bg-[#f2f6fc] dark:hover:bg-[#333639] cursor-pointer"
-              >
-                Mark as important
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveMenu(null);
-                  showToast("Filter created");
-                }}
-                className="w-full text-left px-3 py-2 hover:bg-[#f2f6fc] dark:hover:bg-[#333639] cursor-pointer"
-              >
-                Filter messages like these
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveMenu(null);
-                  showToast("Conversation muted");
-                }}
-                className="w-full text-left px-3 py-2 hover:bg-[#f2f6fc] dark:hover:bg-[#333639] cursor-pointer"
-              >
-                Mute
-              </button>
-            </div>
+            <>
+              <div
+                className="fixed inset-0 z-20"
+                onClick={() => setActiveMenu(null)}
+              />
+              <div className="absolute left-0 mt-1.5 w-48 bg-white dark:bg-[#282a2c] border border-[#e1e3e1] dark:border-[#3c4043] rounded-xl shadow-lg py-1.5 z-30 text-xs text-[#1f1f1f] dark:text-[#e3e3e3]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveMenu(null);
+                    handleMarkUnread();
+                  }}
+                  className="w-full text-left px-3 py-2 hover:bg-[#f2f6fc] dark:hover:bg-[#333639] cursor-pointer"
+                >
+                  Mark as unread
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveMenu(null);
+                    showToast("Marked as important");
+                  }}
+                  className="w-full text-left px-3 py-2 hover:bg-[#f2f6fc] dark:hover:bg-[#333639] cursor-pointer"
+                >
+                  Mark as important
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveMenu(null);
+                    showToast("Filter created");
+                  }}
+                  className="w-full text-left px-3 py-2 hover:bg-[#f2f6fc] dark:hover:bg-[#333639] cursor-pointer"
+                >
+                  Filter messages like these
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveMenu(null);
+                    showToast("Conversation muted");
+                  }}
+                  className="w-full text-left px-3 py-2 hover:bg-[#f2f6fc] dark:hover:bg-[#333639] cursor-pointer"
+                >
+                  Mute
+                </button>
+              </div>
+            </>
           )}
         </div>
       </div>

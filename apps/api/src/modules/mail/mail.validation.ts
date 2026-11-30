@@ -148,3 +148,79 @@ export const batchUpdateStateSchema = z
 
 export type UpdateMessageStateInput = z.infer<typeof updateMessageStateSchema>;
 export type BatchUpdateStateInput = z.infer<typeof batchUpdateStateSchema>;
+
+export const labelIdParamSchema = z.object({
+  id: z.string().regex(/^\d+$/, "Invalid label ID format"),
+});
+
+const labelNameSchema = z
+  .string()
+  .trim()
+  .min(1, "Label name is required")
+  .max(100, "Label name must not exceed 100 characters");
+
+const labelColorSchema = z
+  .string()
+  .trim()
+  .regex(/^#[0-9a-fA-F]{6}$/, "Color must be a valid 6-digit hex code")
+  .nullable()
+  .optional();
+
+export const createLabelSchema = z.object({
+  name: labelNameSchema,
+  color: labelColorSchema,
+});
+
+export const updateLabelSchema = z
+  .object({
+    name: labelNameSchema.optional(),
+    color: labelColorSchema,
+  })
+  .refine((data) => data.name !== undefined || data.color !== undefined, {
+    message: "At least one property (name or color) must be provided to update",
+  });
+
+export const batchUpdateLabelsSchema = z
+  .object({
+    messageIds: z
+      .array(z.string().regex(/^\d+$/, "Invalid message ID format"))
+      .min(1, "At least one message ID is required"),
+    addLabelIds: z
+      .array(z.string().regex(/^\d+$/, "Invalid label ID format"))
+      .optional()
+      .default([]),
+    removeLabelIds: z
+      .array(z.string().regex(/^\d+$/, "Invalid label ID format"))
+      .optional()
+      .default([]),
+    applyToThread: z.boolean().optional().default(true),
+  })
+  .refine(
+    (data) => data.addLabelIds.length > 0 || data.removeLabelIds.length > 0,
+    {
+      message: "At least one label to add or remove must be provided",
+    },
+  );
+
+export const updateThreadLabelsSchema = z
+  .object({
+    addLabelIds: z
+      .array(z.string().regex(/^\d+$/, "Invalid label ID format"))
+      .optional()
+      .default([]),
+    removeLabelIds: z
+      .array(z.string().regex(/^\d+$/, "Invalid label ID format"))
+      .optional()
+      .default([]),
+  })
+  .refine(
+    (data) => data.addLabelIds.length > 0 || data.removeLabelIds.length > 0,
+    {
+      message: "At least one label to add or remove must be provided",
+    },
+  );
+
+export type CreateLabelInput = z.infer<typeof createLabelSchema>;
+export type UpdateLabelInput = z.infer<typeof updateLabelSchema>;
+export type BatchUpdateLabelsInput = z.infer<typeof batchUpdateLabelsSchema>;
+export type UpdateThreadLabelsInput = z.infer<typeof updateThreadLabelsSchema>;

@@ -1,8 +1,12 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMailStore } from "../../store/mail.store";
 import { mailApi } from "../../api/mail.api";
 import { mailKeys } from "../../hooks/use-mail.inbox";
+import { useUpdateThreadLabels } from "../../hooks/use-mail.labels";
+import useMail from "../../hooks/use-mail";
+import { makeLabelCategory } from "../../constants/mail.constants";
+import type { MailLabelSummary } from "../../types";
 import MailThreadToolbar from "./MailThreadToolbar";
 import MailThreadHeader from "./MailThreadHeader";
 import MailCollapsedMessageRow from "./MailCollapsedMessageRow";
@@ -22,6 +26,8 @@ export const MailThreadView: React.FC<MailThreadViewProps> = ({
   onBack,
 }) => {
   const queryClient = useQueryClient();
+  const { handleSelectItem } = useMail();
+  const updateThreadLabelsMutation = useUpdateThreadLabels();
   const {
     activeThreadId,
     activeMessageId,
@@ -57,6 +63,48 @@ export const MailThreadView: React.FC<MailThreadViewProps> = ({
   });
 
   const threadKey = activeThreadId ?? "__default__";
+
+  const { threadLabels, threadLabelSets } = useMemo(() => {
+    const msgs = data?.messages ?? [];
+    const labelMap = new Map<string, MailLabelSummary>();
+    const sets: Array<Set<string>> = [];
+
+    for (const msg of msgs) {
+      const msgSet = new Set<string>();
+      for (const lbl of msg.labels ?? []) {
+        msgSet.add(lbl.id);
+        if (!labelMap.has(lbl.id)) {
+          labelMap.set(lbl.id, lbl);
+        }
+      }
+      sets.push(msgSet);
+    }
+
+    return {
+      threadLabels: Array.from(labelMap.values()),
+      threadLabelSets: sets,
+    };
+  }, [data?.messages]);
+
+  const handleRemoveThreadLabel = async (label: MailLabelSummary) => {
+    const targetThreadId = data?.threadId || activeThreadId;
+    if (!targetThreadId) return;
+    try {
+      await updateThreadLabelsMutation.mutateAsync({
+        threadId: targetThreadId,
+        payload: { removeLabelIds: [label.id] },
+      });
+    } catch (err) {
+      console.error("Failed to remove label from thread:", err);
+    }
+  };
+
+  const handleNavigateToLabel = (label: MailLabelSummary) => {
+    closeThread();
+    useMailStore.getState().setPage(1);
+    useMailStore.getState().clearSelection();
+    handleSelectItem(makeLabelCategory(label.id));
+  };
 
   const isMessageExpanded = (
     msgId: string,
@@ -189,13 +237,21 @@ export const MailThreadView: React.FC<MailThreadViewProps> = ({
       )}
     >
       {/* Top Action Toolbar */}
-      <MailThreadToolbar onBack={onBack} />
+      <MailThreadToolbar
+        onBack={onBack}
+        threadId={data.threadId}
+        threadLabels={threadLabels}
+        threadLabelSets={threadLabelSets}
+      />
 
       {/* Main Thread Content Scroll Container */}
       <div className="flex-1 overflow-y-auto min-h-0">
         {/* Subject and Action Header */}
         <MailThreadHeader
           subject={subject}
+          labels={threadLabels}
+          onSelectLabel={handleNavigateToLabel}
+          onRemoveLabel={handleRemoveThreadLabel}
           showInboxBadge={isInbox}
           onRemoveInboxLabel={handleRemoveInboxLabel}
           messageCount={messages.length}

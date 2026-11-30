@@ -10,14 +10,20 @@ import MailSnoozed from "../components/mail-category/MailSnoozed";
 import MailSent from "../components/mail-category/MailSent";
 import MailDrafts from "../components/mail-category/MailDrafts";
 import MailTrash from "../components/mail-category/MailTrash";
+import MailLabelView from "../components/mail-category/MailLabelView";
 import MailThreadView from "../components/thread/MailThreadView";
 import MailComposeModal from "../components/MailComposeModal";
 import { useMailStore } from "../store/mail.store";
+import { useLabels } from "../hooks/use-mail.labels";
 import WorkspaceRightSidebar from "@/common/components/WorkspaceRightSidebar";
 
 const Mail: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { activeItem, handleSelectItem } = useMail();
+  const { activeItem, activeLabelId, handleSelectItem } = useMail();
+  const { data: labels = [] } = useLabels();
+  const activeLabel = activeLabelId
+    ? labels.find((l) => l.id === activeLabelId)
+    : undefined;
   const activeThreadId = useMailStore((state) => state.activeThreadId);
   const [isComposeOpen, setIsComposeOpen] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
@@ -37,13 +43,20 @@ const Mail: React.FC = () => {
       useMailStore.setState({
         activeThreadId: urlThreadId,
         activeMessageId: urlThreadId,
-        openedFromCategory: "inbox",
+        openedFromCategory: activeItem,
       });
     } else if (!urlThreadId && storeThreadId) {
       skipNextUrlSyncRef.current = true;
       useMailStore.getState().closeThread();
     }
-  }, [urlThreadId]);
+  }, [urlThreadId, activeItem]);
+
+  // Keep openedFromCategory synced when switching views while no thread is open
+  useEffect(() => {
+    if (!activeThreadId) {
+      useMailStore.getState().setOpenedFromCategory(activeItem);
+    }
+  }, [activeItem, activeThreadId]);
 
   // Sync Mail store activeThreadId -> URL ?threadId= so browser Back returns to the mail list
   useEffect(() => {
@@ -133,7 +146,9 @@ const Mail: React.FC = () => {
             className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-full text-xs font-medium text-[#444746] dark:text-[#e3e3e3] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
           >
             <Menu className="size-4" />
-            <span className="capitalize">{activeItem}</span>
+            <span className="capitalize">
+              {activeLabelId ? (activeLabel?.name ?? "Label") : activeItem}
+            </span>
           </button>
 
           <button
@@ -156,6 +171,13 @@ const Mail: React.FC = () => {
             {activeItem === "sent" && <MailSent />}
             {activeItem === "drafts" && <MailDrafts />}
             {activeItem === "trash" && <MailTrash />}
+            {activeLabelId && (
+              <MailLabelView
+                key={activeLabelId}
+                labelId={activeLabelId}
+                onBackToInbox={() => handleCategoryChange("inbox")}
+              />
+            )}
           </>
         )}
       </div>

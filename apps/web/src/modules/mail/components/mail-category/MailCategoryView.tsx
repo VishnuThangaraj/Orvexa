@@ -7,7 +7,14 @@ import { useMailStore } from "../../store/mail.store";
 import type { FetchInboxResult } from "../../types";
 
 export interface MailCategoryViewProps {
-  category: "inbox" | "starred" | "snoozed" | "sent" | "drafts" | "trash";
+  category:
+    | "inbox"
+    | "starred"
+    | "snoozed"
+    | "sent"
+    | "drafts"
+    | "trash"
+    | `label:${string}`;
   data?: FetchInboxResult;
   isLoading: boolean;
   isError: boolean;
