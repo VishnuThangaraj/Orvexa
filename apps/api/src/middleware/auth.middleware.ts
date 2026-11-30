@@ -23,17 +23,34 @@ export const authenticate = async (
 
     const decoded = verifyToken(token);
 
-    // Invalidate access token if issued before the password was last changed
-    if (decoded.iat && decoded.id) {
+    // Invalidate access token if user is missing/inactive or token was issued before password change
+    let resolvedRole = decoded.role;
+    if (decoded.id) {
       try {
-        const credentials = await prisma.credentials.findUnique({
-          where: { userId: BigInt(decoded.id) },
-          select: { passwordChangedAt: true },
+        const user = await prisma.user.findUnique({
+          where: { id: BigInt(decoded.id) },
+          select: {
+            isActive: true,
+            role: true,
+            credentials: {
+              select: { passwordChangedAt: true },
+            },
+          },
         });
 
-        if (credentials?.passwordChangedAt) {
+        if (!user) {
+          throw new AppError("Authentication required", 401);
+        }
+
+        if (!user.isActive) {
+          throw new AppError("Account is inactive — login disabled", 403);
+        }
+
+        resolvedRole = user.role;
+
+        if (decoded.iat && user.credentials?.passwordChangedAt) {
           const passwordChangedSeconds = Math.floor(
-            credentials.passwordChangedAt.getTime() / 1000,
+            user.credentials.passwordChangedAt.getTime() / 1000,
           );
           if (decoded.iat < passwordChangedSeconds) {
             throw new AppError(
@@ -49,7 +66,7 @@ export const authenticate = async (
 
     req.user = {
       id: String(decoded.id),
-      role: decoded.role,
+      role: resolvedRole,
     };
 
     next();
