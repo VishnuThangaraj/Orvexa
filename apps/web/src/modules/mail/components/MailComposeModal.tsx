@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import axios from "axios";
 import {
   Maximize2,
   Minimize2,
@@ -164,9 +165,12 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
       resetForm();
       onClose();
     } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : "Failed to send message",
-      );
+      const message = axios.isAxiosError(err)
+        ? err.response?.data?.message || err.message
+        : err instanceof Error
+          ? err.message
+          : "Failed to send message";
+      setErrorMessage(message);
     } finally {
       setIsSending(false);
       setIsUploading(false);
@@ -282,7 +286,7 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
                   }}
                   onBlur={() => commitRecipient("TO", toInput)}
                   placeholder={toRecipients.length === 0 ? "Recipients" : ""}
-                  className="flex-1 min-w-[120px] bg-transparent outline-none text-[#1f1f1f] dark:text-[#e3e3e3] placeholder:text-[#747775] dark:placeholder:text-[#8e918f]"
+                  className="flex-1 min-w-30 bg-transparent outline-none text-[#1f1f1f] dark:text-[#e3e3e3] placeholder:text-[#747775] dark:placeholder:text-[#8e918f]"
                 />
                 <div className="flex items-center gap-2 text-xs text-[#5e5e5e] dark:text-[#9aa0a6] ml-auto">
                   {!showCc && (
@@ -339,7 +343,7 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
                       }
                     }}
                     onBlur={() => commitRecipient("CC", ccInput)}
-                    className="flex-1 min-w-[120px] bg-transparent outline-none text-[#1f1f1f] dark:text-[#e3e3e3]"
+                    className="flex-1 min-w-30 bg-transparent outline-none text-[#1f1f1f] dark:text-[#e3e3e3]"
                   />
                 </div>
               )}
@@ -377,7 +381,7 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
                       }
                     }}
                     onBlur={() => commitRecipient("BCC", bccInput)}
-                    className="flex-1 min-w-[120px] bg-transparent outline-none text-[#1f1f1f] dark:text-[#e3e3e3]"
+                    className="flex-1 min-w-30 bg-transparent outline-none text-[#1f1f1f] dark:text-[#e3e3e3]"
                   />
                 </div>
               )}
@@ -410,7 +414,7 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#f2f6fc] dark:bg-[#282a2c] border border-[#dadce0] dark:border-[#3c4043] text-xs text-[#1f1f1f] dark:text-[#e3e3e3]"
                     >
                       <Paperclip className="size-3 text-[#5e5e5e]" />
-                      <span className="truncate max-w-[140px]">{file.name}</span>
+                      <span className="truncate max-w-35">{file.name}</span>
                       <span className="text-[10px] text-[#747775]">
                         ({formatFileSize(file.size)})
                       </span>
@@ -431,7 +435,7 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#e8f0fe] dark:bg-[#004a77]/60 border border-[#d2e3fc] dark:border-[#00639b] text-xs text-[#0b57d0] dark:text-[#c2e7ff]"
                     >
                       <HardDrive className="size-3" />
-                      <span className="truncate max-w-[140px]">{df.name}</span>
+                      <span className="truncate max-w-35">{df.name}</span>
                       <button
                         type="button"
                         onClick={() =>
