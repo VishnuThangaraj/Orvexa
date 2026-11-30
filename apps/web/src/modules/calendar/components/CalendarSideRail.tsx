@@ -1,9 +1,7 @@
 import React from "react";
 import {
-  Lightbulb,
   CheckCircle2,
   User,
-  MapPin,
   Plus,
   ChevronRight,
   ChevronLeft,
@@ -18,7 +16,7 @@ export const CalendarSideRail: React.FC = () => {
     setActiveRightPanelTab,
   } = useCalendarStore();
 
-  const handleIconClick = (tab: "tasks" | "keep" | "contacts" | "maps") => {
+  const handleIconClick = (tab: "tasks" | "contacts") => {
     if (isRightPanelOpen && activeRightPanelTab === tab) {
       setRightPanelOpen(false);
       setActiveRightPanelTab(null);
@@ -32,20 +30,6 @@ export const CalendarSideRail: React.FC = () => {
     <aside className="w-14 shrink-0 h-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col items-center justify-between py-3 select-none z-20">
       {/* Top Icons Rail */}
       <div className="flex flex-col items-center gap-3 w-full">
-        {/* Orvexa Keep (Yellow Lightbulb) */}
-        <button
-          type="button"
-          onClick={() => handleIconClick("keep")}
-          className={`w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer ${
-            isRightPanelOpen && activeRightPanelTab === "keep"
-              ? "bg-amber-100 dark:bg-amber-900/40 text-amber-600"
-              : "hover:bg-slate-100 dark:hover:bg-slate-800 text-amber-500"
-          }`}
-          title="Keep"
-        >
-          <Lightbulb size={20} className="fill-amber-400 stroke-amber-500" />
-        </button>
-
         {/* Orvexa Tasks (Blue Checkmark in circle) */}
         <button
           type="button"
@@ -72,20 +56,6 @@ export const CalendarSideRail: React.FC = () => {
           title="Contacts"
         >
           <User size={20} className="stroke-[2.2]" />
-        </button>
-
-        {/* Orvexa Maps (Pin icon) */}
-        <button
-          type="button"
-          onClick={() => handleIconClick("maps")}
-          className={`w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer ${
-            isRightPanelOpen && activeRightPanelTab === "maps"
-              ? "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600"
-              : "hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-600"
-          }`}
-          title="Maps"
-        >
-          <MapPin size={20} className="stroke-[2.2]" />
         </button>
 
         {/* Divider */}
