@@ -130,6 +130,40 @@ export interface FormattedInboxAttachment {
   secureUrl: string | null;
 }
 
+export interface MailLabelSummary {
+  id: string;
+  name: string;
+  color: string | null;
+}
+
+export interface MailLabelWithCounts extends MailLabelSummary {
+  createdAt: Date;
+  unreadCount: number;
+  totalCount: number;
+}
+
+export interface CreateLabelInputData {
+  name: string;
+  color?: string | null;
+}
+
+export interface UpdateLabelInputData {
+  name?: string;
+  color?: string | null;
+}
+
+export interface BatchUpdateLabelsData {
+  messageIds: bigint[];
+  addLabelIds?: bigint[];
+  removeLabelIds?: bigint[];
+  applyToThread?: boolean;
+}
+
+export interface ThreadLabelsUpdateData {
+  addLabelIds?: bigint[];
+  removeLabelIds?: bigint[];
+}
+
 export interface FormattedInboxMessage {
   id: string;
   threadId: string | null;
@@ -150,6 +184,7 @@ export interface FormattedInboxMessage {
   isStarred: boolean;
   hasAttachments: boolean;
   attachments: FormattedInboxAttachment[];
+  labels: MailLabelSummary[];
 }
 
 export interface InboxPagination {
@@ -188,11 +223,6 @@ export interface MessageStateUpdate {
 export interface FormattedThreadMessage extends FormattedInboxMessage {
   isArchived: boolean;
   isTrashed: boolean;
-  labels?: Array<{
-    id: string;
-    name: string;
-    color: string | null;
-  }>;
 }
 
 export interface FetchThreadResult {

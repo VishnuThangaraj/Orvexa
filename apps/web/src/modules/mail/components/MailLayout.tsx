@@ -10,9 +10,17 @@ import {
   Trash2,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { FormattedInboxAttachment, FormattedInboxMessage } from "../types";
+import type {
+  FormattedInboxAttachment,
+  FormattedInboxMessage,
+  MailLabelSummary,
+} from "../types";
 import { mailApi } from "../api/mail.api";
 import { mailKeys } from "../hooks/use-mail.inbox";
+import useMail from "../hooks/use-mail";
+import { makeLabelCategory } from "../constants/mail.constants";
+import { useMailStore } from "../store/mail.store";
+import MailLabelBadge from "./labels/MailLabelBadge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useAuthStore } from "@/modules/auth/store/auth.store";
 import { cn } from "@/lib/utils";
@@ -47,7 +55,7 @@ const formatMailDate = (timestamp: string | Date | number): string => {
   return `${day} ${month}`;
 };
 
-const KNOWN_LABELS = ["Shnoor International LLC", "Education", "KPR"];
+const MAX_LIST_LABELS = 3;
 
 const getAttachmentBadge = (att: FormattedInboxAttachment) => {
   const ext = (
@@ -103,6 +111,7 @@ const MailLayout: React.FC<MailLayoutProps> = ({
 }) => {
   const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
+  const { activeLabelId, handleSelectItem } = useMail();
   const [internalSelected, setInternalSelected] = useState(false);
   const [optimisticStar, setOptimisticStar] = useState<boolean | null>(null);
 
@@ -113,17 +122,23 @@ const MailLayout: React.FC<MailLayoutProps> = ({
     mail.hasAttachments && mail.attachments && mail.attachments.length > 0,
   );
 
-  // Extract label if present in subject (e.g. Shnoor International LLC)
-  let labelBadge: string | null = null;
-  let displaySubject = mail.subject || "(no subject)";
+  const displaySubject = mail.subject || "(no subject)";
 
-  for (const label of KNOWN_LABELS) {
-    if (displaySubject.startsWith(`${label} `)) {
-      labelBadge = label;
-      displaySubject = displaySubject.slice(label.length + 1);
-      break;
-    }
-  }
+  const rowLabels = (mail.labels || []).filter(
+    (l) => !activeLabelId || l.id !== activeLabelId,
+  );
+  const visibleLabels = rowLabels.slice(0, MAX_LIST_LABELS);
+  const hiddenLabelsCount = Math.max(0, rowLabels.length - MAX_LIST_LABELS);
+
+  const handleLabelClick = (
+    _e: React.MouseEvent,
+    label: MailLabelSummary,
+  ) => {
+    useMailStore.getState().closeThread();
+    useMailStore.getState().setPage(1);
+    useMailStore.getState().clearSelection();
+    handleSelectItem(makeLabelCategory(label.id));
+  };
 
   const handleSelectToggle = () => {
     if (onToggleSelect) {
@@ -227,13 +242,31 @@ const MailLayout: React.FC<MailLayoutProps> = ({
         {displaySender}
       </div>
 
-      {/* Middle Column: Label Badge + Subject + Snippet and Attachment Chips */}
+      {/* Middle Column: Label Badges + Subject + Snippet and Attachment Chips */}
       <div className="flex-1 min-w-0 pt-0.5">
-        <div className="truncate flex items-center">
-          {labelBadge && (
-            <span className="shrink-0 px-1.5 py-0.5 rounded bg-[#e8eaed] dark:bg-[#303134] text-[#444746] dark:text-[#c4c7c5] text-[11px] font-medium mr-2 select-none">
-              {labelBadge}
-            </span>
+        <div className="truncate flex items-center gap-1.5">
+          {visibleLabels.length > 0 && (
+            <div className="flex items-center gap-1 shrink-0 mr-0.5">
+              {visibleLabels.map((lbl) => (
+                <MailLabelBadge
+                  key={lbl.id}
+                  label={lbl}
+                  size="sm"
+                  onClick={handleLabelClick}
+                />
+              ))}
+              {hiddenLabelsCount > 0 && (
+                <span
+                  title={rowLabels
+                    .slice(MAX_LIST_LABELS)
+                    .map((l) => l.name)
+                    .join(", ")}
+                  className="shrink-0 px-1.5 py-[1px] rounded bg-[#e8eaed] dark:bg-[#303134] text-[#444746] dark:text-[#c4c7c5] text-[10.5px] font-medium leading-4 select-none"
+                >
+                  +{hiddenLabelsCount}
+                </span>
+              )}
+            </div>
           )}
           <span
             className={cn(

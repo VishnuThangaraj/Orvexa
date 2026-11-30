@@ -1,11 +1,15 @@
 import React from "react";
 import { ChevronsUpDown, Printer, ExternalLink, X } from "lucide-react";
+import type { MailLabelSummary } from "../../types";
+import MailLabelBadge from "../labels/MailLabelBadge";
 import { cn } from "@/lib/utils";
 
 export interface MailThreadHeaderProps {
   className?: string;
   subject: string;
-  labels?: Array<{ id: string; name: string; color?: string | null }>;
+  labels?: MailLabelSummary[];
+  onSelectLabel?: (label: MailLabelSummary) => void;
+  onRemoveLabel?: (label: MailLabelSummary) => void;
   showInboxBadge?: boolean;
   onRemoveInboxLabel?: () => void;
   messageCount?: number;
@@ -19,6 +23,8 @@ export const MailThreadHeader: React.FC<MailThreadHeaderProps> = ({
   className,
   subject,
   labels = [],
+  onSelectLabel,
+  onRemoveLabel,
   showInboxBadge = true,
   onRemoveInboxLabel,
   messageCount = 1,
@@ -75,12 +81,13 @@ export const MailThreadHeader: React.FC<MailThreadHeaderProps> = ({
 
         {/* Custom Labels */}
         {labels.map((l) => (
-          <span
+          <MailLabelBadge
             key={l.id}
-            className="inline-flex items-center px-2 py-0.5 rounded bg-[#e8f0fe] dark:bg-[#004a77]/60 text-[#0b57d0] dark:text-[#c2e7ff] text-xs font-medium"
-          >
-            {l.name}
-          </span>
+            label={l}
+            size="md"
+            onClick={onSelectLabel ? (_e, lbl) => onSelectLabel(lbl) : undefined}
+            onRemove={onRemoveLabel ? (_e, lbl) => onRemoveLabel(lbl) : undefined}
+          />
         ))}
       </div>
 

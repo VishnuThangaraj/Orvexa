@@ -387,6 +387,195 @@ class MailController {
       next(error);
     }
   };
+
+  // List all labels for authenticated user with counts
+  fetchLabels = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        throw new AppError("Unauthorized", 401);
+      }
+
+      const labels = await this.mailService.fetchLabels(BigInt(userId));
+      return sendResponse(res, 200, "Labels fetched successfully", { labels });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  // Create a new mail label
+  createLabel = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        throw new AppError("Unauthorized", 401);
+      }
+
+      const label = await this.mailService.createLabel(
+        BigInt(userId),
+        req.body,
+      );
+      return sendResponse(res, 201, "Label created successfully", { label });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  // Update a mail label (rename or change color)
+  updateLabel = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        throw new AppError("Unauthorized", 401);
+      }
+
+      const idParam = Array.isArray(req.params.id)
+        ? req.params.id[0]
+        : req.params.id;
+      if (!idParam) {
+        throw new AppError("Invalid label ID", 400);
+      }
+
+      const label = await this.mailService.updateLabel(
+        BigInt(userId),
+        BigInt(idParam),
+        req.body,
+      );
+      return sendResponse(res, 200, "Label updated successfully", { label });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  // Delete a mail label
+  deleteLabel = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        throw new AppError("Unauthorized", 401);
+      }
+
+      const idParam = Array.isArray(req.params.id)
+        ? req.params.id[0]
+        : req.params.id;
+      if (!idParam) {
+        throw new AppError("Invalid label ID", 400);
+      }
+
+      const result = await this.mailService.deleteLabel(
+        BigInt(userId),
+        BigInt(idParam),
+      );
+      return sendResponse(res, 200, "Label deleted successfully", result);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  // Fetch messages tagged with a specific label
+  fetchByLabel = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        throw new AppError("Unauthorized", 401);
+      }
+
+      const idParam = Array.isArray(req.params.id)
+        ? req.params.id[0]
+        : req.params.id;
+      if (!idParam) {
+        throw new AppError("Invalid label ID", 400);
+      }
+
+      const options = {
+        page: req.query.page !== undefined ? Number(req.query.page) : undefined,
+        limit:
+          req.query.limit !== undefined ? Number(req.query.limit) : undefined,
+        search:
+          typeof req.query.search === "string" ? req.query.search : undefined,
+        isRead:
+          typeof req.query.isRead === "boolean" ? req.query.isRead : undefined,
+        isStarred:
+          typeof req.query.isStarred === "boolean"
+            ? req.query.isStarred
+            : undefined,
+      };
+
+      const result = await this.mailService.fetchByLabel(
+        BigInt(userId),
+        BigInt(idParam),
+        options,
+      );
+      return sendResponse(res, 200, "Labeled mail fetched successfully", result);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  // Batch add/remove labels for messages (thread-scoped by default)
+  batchUpdateLabels = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        throw new AppError("Unauthorized", 401);
+      }
+
+      const { messageIds, addLabelIds = [], removeLabelIds = [], applyToThread } =
+        req.body;
+      const result = await this.mailService.batchUpdateMessageLabels(
+        BigInt(userId),
+        {
+          messageIds: messageIds.map((id: string) => BigInt(id)),
+          addLabelIds: addLabelIds.map((id: string) => BigInt(id)),
+          removeLabelIds: removeLabelIds.map((id: string) => BigInt(id)),
+          applyToThread,
+        },
+      );
+
+      return sendResponse(res, 200, "Message labels updated successfully", result);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  // Add/remove labels for a conversation thread
+  updateThreadLabels = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        throw new AppError("Unauthorized", 401);
+      }
+
+      const threadIdParam = Array.isArray(req.params.threadId)
+        ? req.params.threadId[0]
+        : req.params.threadId;
+      if (!threadIdParam) {
+        throw new AppError("Invalid thread ID", 400);
+      }
+
+      const { addLabelIds = [], removeLabelIds = [] } = req.body;
+      const result = await this.mailService.updateThreadLabels(
+        BigInt(userId),
+        BigInt(threadIdParam),
+        {
+          addLabelIds: addLabelIds.map((id: string) => BigInt(id)),
+          removeLabelIds: removeLabelIds.map((id: string) => BigInt(id)),
+        },
+      );
+
+      return sendResponse(res, 200, "Thread labels updated successfully", result);
+    } catch (error) {
+      next(error);
+    }
+  };
 }
 
 export default MailController;

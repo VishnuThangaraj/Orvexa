@@ -1,12 +1,69 @@
 import { prisma } from "../../config/prisma.js";
 import type {
   CreateAssetData,
+  CreateLabelInputData,
   CreateMailRecordData,
   FetchInboxOptions,
   MessageStateUpdate,
+  UpdateLabelInputData,
 } from "./mail.types.js";
 
 class MailRepository {
+  // Shared Prisma include block for mail messages scoped to a specific user
+  private getMessageInclude(userId: bigint) {
+    return {
+      sender: {
+        select: { id: true, fullName: true, username: true, email: true },
+      },
+      recipients: {
+        include: {
+          user: {
+            select: { id: true, fullName: true, username: true, email: true },
+          },
+        },
+      },
+      userStates: {
+        where: { userId },
+        select: {
+          isRead: true,
+          readAt: true,
+          isStarred: true,
+          isArchived: true,
+          isTrashed: true,
+        },
+      },
+      attachments: {
+        include: {
+          asset: {
+            select: {
+              id: true,
+              publicId: true,
+              originalFilename: true,
+              mimeType: true,
+              bytes: true,
+              resourceType: true,
+              format: true,
+              secureUrl: true,
+            },
+          },
+        },
+      },
+      messageLabels: {
+        where: { userId },
+        include: {
+          label: {
+            select: {
+              id: true,
+              name: true,
+              color: true,
+            },
+          },
+        },
+        orderBy: { createdAt: "asc" as const },
+      },
+    };
+  }
+
   // Find a single user by ID
   async findUserById(id: bigint) {
     return prisma.user.findUnique({
@@ -71,53 +128,7 @@ class MailRepository {
       prisma.mailMessage.count({ where }),
       prisma.mailMessage.findMany({
         where,
-        include: {
-          sender: {
-            select: {
-              id: true,
-              fullName: true,
-              username: true,
-              email: true,
-            },
-          },
-          recipients: {
-            include: {
-              user: {
-                select: {
-                  id: true,
-                  fullName: true,
-                  username: true,
-                  email: true,
-                },
-              },
-            },
-          },
-          userStates: {
-            where: { userId },
-            select: {
-              isRead: true,
-              readAt: true,
-              isStarred: true,
-              isArchived: true,
-              isTrashed: true,
-            },
-          },
-          attachments: {
-            include: {
-              asset: {
-                select: {
-                  id: true,
-                  originalFilename: true,
-                  mimeType: true,
-                  bytes: true,
-                  resourceType: true,
-                  format: true,
-                  secureUrl: true,
-                },
-              },
-            },
-          },
-        },
+        include: this.getMessageInclude(userId),
         orderBy: { sentAt: "desc" },
         skip,
         take: limit,
@@ -167,43 +178,7 @@ class MailRepository {
       prisma.mailMessage.count({ where }),
       prisma.mailMessage.findMany({
         where,
-        include: {
-          sender: {
-            select: { id: true, fullName: true, username: true, email: true },
-          },
-          recipients: {
-            include: {
-              user: {
-                select: { id: true, fullName: true, username: true, email: true },
-              },
-            },
-          },
-          userStates: {
-            where: { userId },
-            select: {
-              isRead: true,
-              readAt: true,
-              isStarred: true,
-              isArchived: true,
-              isTrashed: true,
-            },
-          },
-          attachments: {
-            include: {
-              asset: {
-                select: {
-                  id: true,
-                  originalFilename: true,
-                  mimeType: true,
-                  bytes: true,
-                  resourceType: true,
-                  format: true,
-                  secureUrl: true,
-                },
-              },
-            },
-          },
-        },
+        include: this.getMessageInclude(userId),
         orderBy: { sentAt: "desc" },
         skip,
         take: limit,
@@ -245,43 +220,7 @@ class MailRepository {
       prisma.mailMessage.count({ where }),
       prisma.mailMessage.findMany({
         where,
-        include: {
-          sender: {
-            select: { id: true, fullName: true, username: true, email: true },
-          },
-          recipients: {
-            include: {
-              user: {
-                select: { id: true, fullName: true, username: true, email: true },
-              },
-            },
-          },
-          userStates: {
-            where: { userId },
-            select: {
-              isRead: true,
-              readAt: true,
-              isStarred: true,
-              isArchived: true,
-              isTrashed: true,
-            },
-          },
-          attachments: {
-            include: {
-              asset: {
-                select: {
-                  id: true,
-                  originalFilename: true,
-                  mimeType: true,
-                  bytes: true,
-                  resourceType: true,
-                  format: true,
-                  secureUrl: true,
-                },
-              },
-            },
-          },
-        },
+        include: this.getMessageInclude(userId),
         orderBy: { sentAt: "desc" },
         skip,
         take: limit,
@@ -381,43 +320,7 @@ class MailRepository {
       prisma.mailMessage.count({ where }),
       prisma.mailMessage.findMany({
         where,
-        include: {
-          sender: {
-            select: { id: true, fullName: true, username: true, email: true },
-          },
-          recipients: {
-            include: {
-              user: {
-                select: { id: true, fullName: true, username: true, email: true },
-              },
-            },
-          },
-          userStates: {
-            where: { userId },
-            select: {
-              isRead: true,
-              readAt: true,
-              isStarred: true,
-              isArchived: true,
-              isTrashed: true,
-            },
-          },
-          attachments: {
-            include: {
-              asset: {
-                select: {
-                  id: true,
-                  originalFilename: true,
-                  mimeType: true,
-                  bytes: true,
-                  resourceType: true,
-                  format: true,
-                  secureUrl: true,
-                },
-              },
-            },
-          },
-        },
+        include: this.getMessageInclude(userId),
         orderBy: { sentAt: "desc" },
         skip,
         take: limit,
@@ -457,43 +360,7 @@ class MailRepository {
       prisma.mailMessage.count({ where }),
       prisma.mailMessage.findMany({
         where,
-        include: {
-          sender: {
-            select: { id: true, fullName: true, username: true, email: true },
-          },
-          recipients: {
-            include: {
-              user: {
-                select: { id: true, fullName: true, username: true, email: true },
-              },
-            },
-          },
-          userStates: {
-            where: { userId },
-            select: {
-              isRead: true,
-              readAt: true,
-              isStarred: true,
-              isArchived: true,
-              isTrashed: true,
-            },
-          },
-          attachments: {
-            include: {
-              asset: {
-                select: {
-                  id: true,
-                  originalFilename: true,
-                  mimeType: true,
-                  bytes: true,
-                  resourceType: true,
-                  format: true,
-                  secureUrl: true,
-                },
-              },
-            },
-          },
-        },
+        include: this.getMessageInclude(userId),
         orderBy: { sentAt: "desc" },
         skip,
         take: limit,
@@ -755,7 +622,38 @@ class MailRepository {
         });
       }
 
-      // 6. If a draftId was passed, delete the draft
+      // 6. Inherit participant thread labels onto replies so labeled threads stay labeled
+      if (data.threadId) {
+        const participantIds = Array.from(
+          new Set([data.senderId, ...data.recipients.map((r) => r.userId)]),
+        );
+        const existingThreadLabels = await tx.mailMessageLabel.findMany({
+          where: {
+            userId: { in: participantIds },
+            message: {
+              OR: [{ threadId: effectiveThreadId }, { id: effectiveThreadId }],
+            },
+          },
+          select: {
+            userId: true,
+            labelId: true,
+          },
+          distinct: ["userId", "labelId"],
+        });
+
+        if (existingThreadLabels.length > 0) {
+          await tx.mailMessageLabel.createMany({
+            data: existingThreadLabels.map((item) => ({
+              userId: item.userId,
+              messageId: message.id,
+              labelId: item.labelId,
+            })),
+            skipDuplicates: true,
+          });
+        }
+      }
+
+      // 7. If a draftId was passed, delete the draft
       if (data.draftId) {
         await tx.mailDraft.deleteMany({
           where: {
@@ -765,7 +663,7 @@ class MailRepository {
         });
       }
 
-      // 7. Fetch and return complete message record with relations
+      // 8. Fetch and return complete message record with relations
       return tx.mailMessage.findUniqueOrThrow({
         where: { id: message.id },
         include: {
@@ -830,65 +728,7 @@ class MailRepository {
       where: {
         OR: [{ threadId: effectiveThreadId }, { id: effectiveThreadId }],
       },
-      include: {
-        sender: {
-          select: {
-            id: true,
-            fullName: true,
-            username: true,
-            email: true,
-          },
-        },
-        recipients: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                fullName: true,
-                username: true,
-                email: true,
-              },
-            },
-          },
-        },
-        userStates: {
-          where: { userId },
-          select: {
-            isRead: true,
-            readAt: true,
-            isStarred: true,
-            isArchived: true,
-            isTrashed: true,
-          },
-        },
-        attachments: {
-          include: {
-            asset: {
-              select: {
-                id: true,
-                publicId: true,
-                originalFilename: true,
-                mimeType: true,
-                bytes: true,
-                resourceType: true,
-                format: true,
-                secureUrl: true,
-              },
-            },
-          },
-        },
-        messageLabels: {
-          include: {
-            label: {
-              select: {
-                id: true,
-                name: true,
-                color: true,
-              },
-            },
-          },
-        },
-      },
+      include: this.getMessageInclude(userId),
       orderBy: { sentAt: "asc" },
     });
 
@@ -983,6 +823,280 @@ class MailRepository {
         messageId: { in: messageIds },
       },
       data: dataToUpdate,
+    });
+  }
+
+  // List all labels for a user ordered alphabetically
+  async findLabelsByUser(userId: bigint) {
+    return prisma.mailLabel.findMany({
+      where: { userId },
+      orderBy: [{ name: "asc" }, { createdAt: "asc" }],
+    });
+  }
+
+  // List labels for a user with unread & total non-trashed message counts
+  async findLabelsWithCounts(userId: bigint) {
+    const labels = await this.findLabelsByUser(userId);
+    if (labels.length === 0) {
+      return [];
+    }
+
+    const labelIds = labels.map((l) => l.id);
+
+    const [totalGrouped, unreadGrouped] = await Promise.all([
+      prisma.mailMessageLabel.groupBy({
+        by: ["labelId"],
+        where: {
+          userId,
+          labelId: { in: labelIds },
+          message: {
+            userStates: {
+              some: {
+                userId,
+                isTrashed: false,
+              },
+            },
+          },
+        },
+        _count: { _all: true },
+      }),
+      prisma.mailMessageLabel.groupBy({
+        by: ["labelId"],
+        where: {
+          userId,
+          labelId: { in: labelIds },
+          message: {
+            userStates: {
+              some: {
+                userId,
+                isTrashed: false,
+                isRead: false,
+              },
+            },
+          },
+        },
+        _count: { _all: true },
+      }),
+    ]);
+
+    const totalMap = new Map(
+      totalGrouped.map((row) => [row.labelId.toString(), row._count._all]),
+    );
+    const unreadMap = new Map(
+      unreadGrouped.map((row) => [row.labelId.toString(), row._count._all]),
+    );
+
+    return labels.map((label) => ({
+      ...label,
+      totalCount: totalMap.get(label.id.toString()) ?? 0,
+      unreadCount: unreadMap.get(label.id.toString()) ?? 0,
+    }));
+  }
+
+  // Find a single label owned by user
+  async findLabelById(userId: bigint, labelId: bigint) {
+    return prisma.mailLabel.findFirst({
+      where: { id: labelId, userId },
+    });
+  }
+
+  // Find multiple labels owned by user
+  async findLabelsByIds(userId: bigint, labelIds: bigint[]) {
+    if (labelIds.length === 0) return [];
+    return prisma.mailLabel.findMany({
+      where: {
+        userId,
+        id: { in: labelIds },
+      },
+    });
+  }
+
+  // Find existing label by case-insensitive name for duplicate checking
+  async findLabelByNameInsensitive(
+    userId: bigint,
+    name: string,
+    excludeLabelId?: bigint,
+  ) {
+    return prisma.mailLabel.findFirst({
+      where: {
+        userId,
+        name: { equals: name, mode: "insensitive" },
+        ...(excludeLabelId !== undefined ? { id: { not: excludeLabelId } } : {}),
+      },
+    });
+  }
+
+  // Create a label for a user
+  async createLabel(userId: bigint, data: CreateLabelInputData) {
+    return prisma.mailLabel.create({
+      data: {
+        userId,
+        name: data.name,
+        color: data.color ?? null,
+      },
+    });
+  }
+
+  // Update label properties
+  async updateLabel(labelId: bigint, data: UpdateLabelInputData) {
+    return prisma.mailLabel.update({
+      where: { id: labelId },
+      data,
+    });
+  }
+
+  // Delete a label owned by user (cascades MailMessageLabel rows)
+  async deleteLabel(userId: bigint, labelId: bigint) {
+    return prisma.mailLabel.deleteMany({
+      where: { id: labelId, userId },
+    });
+  }
+
+  // Fetch non-trashed messages carrying a specific label
+  async fetchMessagesByLabel(
+    userId: bigint,
+    labelId: bigint,
+    options: FetchInboxOptions = {},
+  ) {
+    const page = Math.max(options.page ?? 1, 1);
+    const limit = Math.min(Math.max(options.limit ?? 20, 1), 100);
+    const skip = (page - 1) * limit;
+
+    const userStateSome: any = {
+      userId,
+      isTrashed: false,
+    };
+
+    if (options.isRead !== undefined) {
+      userStateSome.isRead = options.isRead;
+    }
+
+    if (options.isStarred !== undefined) {
+      userStateSome.isStarred = options.isStarred;
+    }
+
+    const where: any = {
+      messageLabels: {
+        some: {
+          userId,
+          labelId,
+        },
+      },
+      userStates: {
+        some: userStateSome,
+      },
+    };
+
+    if (options.search && options.search.trim().length > 0) {
+      const searchTerm = options.search.trim();
+      where.OR = [
+        { subject: { contains: searchTerm, mode: "insensitive" } },
+        { body: { contains: searchTerm, mode: "insensitive" } },
+        { sender: { fullName: { contains: searchTerm, mode: "insensitive" } } },
+        { sender: { email: { contains: searchTerm, mode: "insensitive" } } },
+        { sender: { username: { contains: searchTerm, mode: "insensitive" } } },
+      ];
+    }
+
+    const [total, messages] = await Promise.all([
+      prisma.mailMessage.count({ where }),
+      prisma.mailMessage.findMany({
+        where,
+        include: this.getMessageInclude(userId),
+        orderBy: { sentAt: "desc" },
+        skip,
+        take: limit,
+      }),
+    ]);
+
+    return { total, page, limit, messages };
+  }
+
+  // Fetch message participation & thread info for ownership verification
+  async findMessagesWithParticipation(messageIds: bigint[]) {
+    if (messageIds.length === 0) return [];
+    return prisma.mailMessage.findMany({
+      where: { id: { in: messageIds } },
+      select: {
+        id: true,
+        threadId: true,
+        senderId: true,
+        recipients: {
+          select: { userId: true },
+        },
+      },
+    });
+  }
+
+  // Resolve all message IDs in the given threads where the user participates
+  async findParticipantMessageIdsInThreads(
+    userId: bigint,
+    threadIds: bigint[],
+  ) {
+    if (threadIds.length === 0) return [];
+    const messages = await prisma.mailMessage.findMany({
+      where: {
+        AND: [
+          {
+            OR: [
+              { threadId: { in: threadIds } },
+              { id: { in: threadIds } },
+            ],
+          },
+          {
+            OR: [
+              { senderId: userId },
+              { recipients: { some: { userId } } },
+            ],
+          },
+        ],
+      },
+      select: { id: true },
+    });
+    return messages.map((m) => m.id);
+  }
+
+  // Atomically add and/or remove labels on a set of messages for a user
+  async applyLabelChanges(
+    userId: bigint,
+    messageIds: bigint[],
+    addLabelIds: bigint[],
+    removeLabelIds: bigint[],
+  ) {
+    if (messageIds.length === 0) {
+      return { added: 0, removed: 0 };
+    }
+
+    return prisma.$transaction(async (tx) => {
+      let added = 0;
+      let removed = 0;
+
+      if (addLabelIds.length > 0) {
+        const rows = [];
+        for (const messageId of messageIds) {
+          for (const labelId of addLabelIds) {
+            rows.push({ userId, messageId, labelId });
+          }
+        }
+        const res = await tx.mailMessageLabel.createMany({
+          data: rows,
+          skipDuplicates: true,
+        });
+        added = res.count;
+      }
+
+      if (removeLabelIds.length > 0) {
+        const res = await tx.mailMessageLabel.deleteMany({
+          where: {
+            userId,
+            messageId: { in: messageIds },
+            labelId: { in: removeLabelIds },
+          },
+        });
+        removed = res.count;
+      }
+
+      return { added, removed };
     });
   }
 }

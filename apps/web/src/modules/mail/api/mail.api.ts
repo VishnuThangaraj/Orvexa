@@ -1,12 +1,19 @@
 import api from "@/common/service/api";
 import type { ApiResponse } from "@/modules/auth/types";
 import type {
+  BatchUpdateLabelsPayload,
+  BatchUpdateLabelsResult,
+  CreateLabelPayload,
   FetchInboxOptions,
   FetchInboxResult,
   FetchThreadResult,
   MailCountsResult,
+  MailLabelWithCounts,
   MessageStateUpdate,
   SendReplyPayload,
+  UpdateLabelPayload,
+  UpdateThreadLabelsPayload,
+  UpdateThreadLabelsResult,
   UploadAttachmentResponse,
 } from "../types";
 
@@ -110,6 +117,76 @@ export const mailApi = {
       {
         headers: { "Content-Type": "multipart/form-data" },
       },
+    );
+    return res.data.data;
+  },
+
+  getLabels: async (): Promise<MailLabelWithCounts[]> => {
+    const res =
+      await api.get<ApiResponse<{ labels: MailLabelWithCounts[] }>>(
+        "/mail/labels",
+      );
+    return res.data.data.labels;
+  },
+
+  createLabel: async (
+    payload: CreateLabelPayload,
+  ): Promise<MailLabelWithCounts> => {
+    const res = await api.post<ApiResponse<{ label: MailLabelWithCounts }>>(
+      "/mail/labels",
+      payload,
+    );
+    return res.data.data.label;
+  },
+
+  updateLabel: async (
+    labelId: string,
+    payload: UpdateLabelPayload,
+  ): Promise<MailLabelWithCounts> => {
+    const res = await api.patch<ApiResponse<{ label: MailLabelWithCounts }>>(
+      `/mail/labels/${labelId}`,
+      payload,
+    );
+    return res.data.data.label;
+  },
+
+  deleteLabel: async (
+    labelId: string,
+  ): Promise<{ id: string; deleted: boolean }> => {
+    const res = await api.delete<ApiResponse<{ id: string; deleted: boolean }>>(
+      `/mail/labels/${labelId}`,
+    );
+    return res.data.data;
+  },
+
+  getLabelMessages: async (
+    labelId: string,
+    options?: FetchInboxOptions,
+  ): Promise<FetchInboxResult> => {
+    const res = await api.get<ApiResponse<FetchInboxResult>>(
+      `/mail/labels/${labelId}/messages`,
+      { params: options },
+    );
+    return res.data.data;
+  },
+
+  batchUpdateLabels: async (
+    payload: BatchUpdateLabelsPayload,
+  ): Promise<BatchUpdateLabelsResult> => {
+    const res = await api.post<ApiResponse<BatchUpdateLabelsResult>>(
+      "/mail/messages/batch-labels",
+      payload,
+    );
+    return res.data.data;
+  },
+
+  updateThreadLabels: async (
+    threadId: string,
+    payload: UpdateThreadLabelsPayload,
+  ): Promise<UpdateThreadLabelsResult> => {
+    const res = await api.patch<ApiResponse<UpdateThreadLabelsResult>>(
+      `/mail/threads/${threadId}/labels`,
+      payload,
     );
     return res.data.data;
   },

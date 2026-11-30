@@ -18,6 +18,10 @@ export const mailKeys = {
   trash: (options?: FetchInboxOptions) =>
     [...mailKeys.all, "trash", options] as const,
   counts: () => [...mailKeys.all, "counts"] as const,
+  labels: () => [...mailKeys.all, "labels"] as const,
+  labelMessages: (labelId: string, options?: FetchInboxOptions) =>
+    [...mailKeys.all, "label", labelId, options] as const,
+  thread: (threadId: string) => [...mailKeys.all, "thread", threadId] as const,
 };
 
 export const useInbox = (options?: FetchInboxOptions) => {

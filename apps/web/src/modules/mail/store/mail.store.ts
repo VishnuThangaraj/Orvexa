@@ -37,6 +37,7 @@ export interface MailStoreState {
   closeThread: () => void;
   navigateThread: (direction: "prev" | "next") => void;
   setCurrentList: (list: FormattedInboxMessage[], totalCount?: number) => void;
+  setOpenedFromCategory: (category: string) => void;
   optimisticUpdateMessage: (
     messageId: string,
     updates: Partial<FormattedInboxMessage>,
@@ -128,6 +129,9 @@ export const useMailStore = create<MailStoreState>((set, get) => ({
       currentCategoryList: list,
       totalCategoryCount: totalCount ?? list.length,
     }),
+
+  setOpenedFromCategory: (category: string) =>
+    set({ openedFromCategory: category }),
 
   optimisticUpdateMessage: (
     messageId: string,
