@@ -9,14 +9,15 @@ import {
   ChevronLeft,
   ChevronRight,
   ShieldCheck,
-  Clock,
-  HelpCircle,
-  Settings,
-  MessageSquareQuote,
   Loader2,
 } from "lucide-react";
 import { useMeetStore } from "../store/meet.store";
-import { normalizeMeetingCode } from "../utils/meet.utils";
+import {
+  normalizeMeetingCode,
+  openMeetingInNewTab,
+  launchNewMeetingInTab,
+} from "../utils/meet.utils";
+import type { Meeting } from "../types/meet.types";
 import CreateLaterModal from "../components/CreateLaterModal";
 
 interface CarouselSlide {
@@ -34,7 +35,8 @@ const CAROUSEL_SLIDES: CarouselSlide[] = [
     description:
       "Click New meeting to get a link you can send to people you want to meet with",
     icon: <LinkIcon size={48} className="text-blue-500" />,
-    bgGradient: "from-blue-50 to-indigo-50 dark:from-blue-950/40 dark:to-indigo-950/40",
+    bgGradient:
+      "from-blue-50 to-indigo-50 dark:from-blue-950/40 dark:to-indigo-950/40",
   },
   {
     id: 2,
@@ -42,7 +44,8 @@ const CAROUSEL_SLIDES: CarouselSlide[] = [
     description:
       "Click New meeting to schedule meetings in Orvexa Calendar and send invites to attendees",
     icon: <Calendar size={48} className="text-emerald-500" />,
-    bgGradient: "from-emerald-50 to-teal-50 dark:from-emerald-950/40 dark:to-teal-950/40",
+    bgGradient:
+      "from-emerald-50 to-teal-50 dark:from-emerald-950/40 dark:to-teal-950/40",
   },
   {
     id: 3,
@@ -50,42 +53,76 @@ const CAROUSEL_SLIDES: CarouselSlide[] = [
     description:
       "No one can join a meeting unless invited or admitted by the host",
     icon: <ShieldCheck size={48} className="text-amber-500" />,
-    bgGradient: "from-amber-50 to-orange-50 dark:from-amber-950/40 dark:to-orange-950/40",
+    bgGradient:
+      "from-amber-50 to-orange-50 dark:from-amber-950/40 dark:to-orange-950/40",
   },
 ];
 
+interface MeetingCardProps {
+  meeting: Meeting;
+  onJoin: (code: string) => void;
+}
+
+const MeetingCard: React.FC<MeetingCardProps> = ({ meeting, onJoin }) => (
+  <div className="p-4 bg-slate-50 dark:bg-slate-900/80 rounded-2xl border border-slate-200/80 dark:border-slate-800 flex flex-col justify-between hover:shadow-md transition-shadow group">
+    <div className="space-y-1">
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-mono text-slate-500 uppercase tracking-wide">
+          {meeting.meetingCode}
+        </span>
+        <span
+          className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
+            meeting.status === "LIVE"
+              ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 animate-pulse"
+              : meeting.status === "SCHEDULED"
+                ? "bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400"
+                : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
+          }`}
+        >
+          {meeting.status}
+        </span>
+      </div>
+      <h4 className="text-sm font-medium text-slate-800 dark:text-slate-200 line-clamp-1">
+        {meeting.title}
+      </h4>
+      <p className="text-xs text-slate-500">
+        Host: {meeting.host?.fullName || "User"}
+      </p>
+    </div>
+
+    <div className="pt-3 flex justify-end">
+      <button
+        type="button"
+        onClick={() => onJoin(meeting.meetingCode)}
+        className={`px-4 py-1.5 ${meeting.status === "ENDED" ? "bg-gray-400 cursor-default" : "bg-blue-600 hover:bg-blue-700 cursor-pointer"} text-white rounded-full text-xs font-medium transition-colors`}
+        disabled={meeting.status === "ENDED"}
+      >
+        Join
+      </button>
+    </div>
+  </div>
+);
+
 export const MeetLandingPage: React.FC = () => {
   const navigate = useNavigate();
-  const { createMeeting, userMeetings, fetchUserMeetings } = useMeetStore();
+  const {
+    createMeeting,
+    userMeetings,
+    fetchUserMeetings,
+    meetingHistory,
+    historyTotal,
+    historyHasMore,
+    isLoadingHistory,
+    historyError,
+    fetchMeetingHistory,
+  } = useMeetStore();
 
-  const [currentTime, setCurrentTime] = useState("");
   const [meetingInput, setMeetingInput] = useState("");
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isCreatingInstant, setIsCreatingInstant] = useState(false);
   const [createdLaterCode, setCreatedLaterCode] = useState<string | null>(null);
   const [activeSlide, setActiveSlide] = useState(0);
-
-  // Real-time clock: "10:35 PM • Wed, Nov 18"
-  useEffect(() => {
-    const updateTime = () => {
-      const now = new Date();
-      const timeStr = now.toLocaleTimeString([], {
-        hour: "numeric",
-        minute: "2-digit",
-        hour12: true,
-      });
-      const dateStr = now.toLocaleDateString([], {
-        weekday: "short",
-        month: "short",
-        day: "numeric",
-      });
-      setCurrentTime(`${timeStr} • ${dateStr}`);
-    };
-
-    updateTime();
-    const timer = setInterval(updateTime, 1000);
-    return () => clearInterval(timer);
-  }, []);
+  const [showAllMeetings, setShowAllMeetings] = useState(false);
 
   // Fetch upcoming/recent meetings
   useEffect(() => {
@@ -106,24 +143,52 @@ export const MeetLandingPage: React.FC = () => {
   const handleJoinByCode = (e: React.FormEvent) => {
     e.preventDefault();
     if (normalizedCode) {
-      navigate(`/meet/${normalizedCode}`);
+      openMeetingInNewTab(normalizedCode, (path) => navigate(path));
     }
+  };
+
+  const handleJoinMeetingCard = (code: string) => {
+    openMeetingInNewTab(code, (path) => navigate(path));
   };
 
   const handleStartInstant = async () => {
     try {
       setIsCreatingInstant(true);
       setIsDropdownOpen(false);
-      const meeting = await createMeeting({
-        title: "Instant Meeting",
-        requireApproval: false, // Instant calls can be joined directly by host
-      });
-      navigate(`/meet/${meeting.meetingCode}`);
+      await launchNewMeetingInTab(
+        () =>
+          createMeeting({
+            title: "Instant Meeting",
+            requireApproval: false, // Instant calls can be joined directly by host
+          }),
+        (path) => navigate(path),
+      );
+      void fetchUserMeetings();
+      if (showAllMeetings) {
+        void fetchMeetingHistory({ offset: 0, limit: 18 });
+      }
     } catch (err) {
       console.error("Failed to start instant meeting:", err);
     } finally {
       setIsCreatingInstant(false);
     }
+  };
+
+  const handleToggleAllMeetings = () => {
+    const next = !showAllMeetings;
+    setShowAllMeetings(next);
+    if (next) {
+      void fetchMeetingHistory({ offset: 0, limit: 18 });
+    }
+  };
+
+  const handleLoadMoreMeetings = () => {
+    if (isLoadingHistory || !historyHasMore) return;
+    void fetchMeetingHistory({
+      offset: meetingHistory.length,
+      limit: 18,
+      append: true,
+    });
   };
 
   const handleCreateLater = async () => {
@@ -156,51 +221,6 @@ export const MeetLandingPage: React.FC = () => {
 
   return (
     <div className="min-h-full flex flex-col justify-between bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 px-6 sm:px-12 py-8 overflow-y-auto">
-      {/* Top Header Row */}
-      <div className="flex items-center justify-between pb-6 border-b border-slate-100 dark:border-slate-900">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-600/10 dark:bg-blue-500/20 flex items-center justify-center text-blue-600 dark:text-blue-400">
-            <Video size={24} />
-          </div>
-          <div>
-            <span className="text-xl font-medium tracking-tight text-slate-800 dark:text-white">
-              Orvexa <span className="text-blue-600 dark:text-blue-400 font-semibold">Meet</span>
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-4 text-slate-600 dark:text-slate-400 text-sm">
-          <div className="hidden sm:flex items-center gap-2">
-            <Clock size={16} />
-            <span>{currentTime}</span>
-          </div>
-
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-              title="Support & Help"
-            >
-              <HelpCircle size={18} />
-            </button>
-            <button
-              type="button"
-              className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-              title="Send feedback"
-            >
-              <MessageSquareQuote size={18} />
-            </button>
-            <button
-              type="button"
-              className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-              title="Settings"
-            >
-              <Settings size={18} />
-            </button>
-          </div>
-        </div>
-      </div>
-
       {/* Main Hero Section */}
       <div className="flex-1 flex flex-col lg:flex-row items-center justify-center gap-12 lg:gap-20 py-8 lg:py-16 max-w-6xl mx-auto w-full">
         {/* Left Column: Action Area */}
@@ -335,7 +355,9 @@ export const MeetLandingPage: React.FC = () => {
               type="button"
               onClick={() =>
                 setActiveSlide(
-                  (prev) => (prev - 1 + CAROUSEL_SLIDES.length) % CAROUSEL_SLIDES.length,
+                  (prev) =>
+                    (prev - 1 + CAROUSEL_SLIDES.length) %
+                    CAROUSEL_SLIDES.length,
                 )
               }
               className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
@@ -375,59 +397,82 @@ export const MeetLandingPage: React.FC = () => {
       {/* Today's / Upcoming Meetings Section */}
       {userMeetings.length > 0 && (
         <div className="max-w-4xl mx-auto w-full pt-8 pb-4 border-t border-slate-100 dark:border-slate-900">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h3 className="text-base font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-2">
               <Calendar size={18} className="text-blue-600" />
-              <span>Your Recent & Upcoming Meetings</span>
+              <span>
+                {showAllMeetings
+                  ? "All Previous Meetings"
+                  : "Your Recent & Upcoming Meetings"}
+              </span>
             </h3>
-            <span className="text-xs text-slate-400">
-              {userMeetings.length} {userMeetings.length === 1 ? "meeting" : "meetings"}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {userMeetings.slice(0, 6).map((m) => (
-              <div
-                key={m.id}
-                className="p-4 bg-slate-50 dark:bg-slate-900/80 rounded-2xl border border-slate-200/80 dark:border-slate-800 flex flex-col justify-between hover:shadow-md transition-shadow group"
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-slate-400">
+                {showAllMeetings
+                  ? `${meetingHistory.length} of ${historyTotal || meetingHistory.length}`
+                  : `${userMeetings.length} ${userMeetings.length === 1 ? "meeting" : "meetings"}`}
+              </span>
+              <button
+                type="button"
+                onClick={handleToggleAllMeetings}
+                className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 px-3 py-1.5 rounded-full transition-colors cursor-pointer"
               >
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono text-slate-500 uppercase tracking-wide">
-                      {m.meetingCode}
-                    </span>
-                    <span
-                      className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
-                        m.status === "LIVE"
-                          ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 animate-pulse"
-                          : m.status === "SCHEDULED"
-                          ? "bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400"
-                          : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
-                      }`}
-                    >
-                      {m.status}
-                    </span>
-                  </div>
-                  <h4 className="text-sm font-medium text-slate-800 dark:text-slate-200 line-clamp-1">
-                    {m.title}
-                  </h4>
-                  <p className="text-xs text-slate-500">
-                    Host: {m.host?.fullName || "User"}
-                  </p>
-                </div>
-
-                <div className="pt-3 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/meet/${m.meetingCode}`)}
-                    className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-full text-xs font-medium transition-colors cursor-pointer"
-                  >
-                    Join
-                  </button>
-                </div>
-              </div>
-            ))}
+                {showAllMeetings ? "Show recent" : "View all previous"}
+              </button>
+            </div>
           </div>
+
+          {showAllMeetings ? (
+            isLoadingHistory && meetingHistory.length === 0 ? (
+              <div className="flex items-center justify-center py-10 text-sm text-slate-500 dark:text-slate-400 gap-2">
+                <Loader2 size={18} className="animate-spin text-blue-600" />
+                <span>Loading previous meetings…</span>
+              </div>
+            ) : historyError && meetingHistory.length === 0 ? (
+              <div className="text-center py-8 text-xs text-rose-500 dark:text-rose-400">
+                {historyError}
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {meetingHistory.map((m) => (
+                    <MeetingCard
+                      key={m.id}
+                      meeting={m}
+                      onJoin={handleJoinMeetingCard}
+                    />
+                  ))}
+                </div>
+                {historyHasMore && (
+                  <div className="mt-5 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={handleLoadMoreMeetings}
+                      disabled={isLoadingHistory}
+                      className="inline-flex items-center gap-2 px-5 py-2 rounded-full border border-slate-300 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-60"
+                    >
+                      {isLoadingHistory && (
+                        <Loader2 size={14} className="animate-spin" />
+                      )}
+                      <span>
+                        {isLoadingHistory ? "Loading…" : "Load more meetings"}
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </>
+            )
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {userMeetings.slice(0, 6).map((m) => (
+                <MeetingCard
+                  key={m.id}
+                  meeting={m}
+                  onJoin={handleJoinMeetingCard}
+                />
+              ))}
+            </div>
+          )}
         </div>
       )}
 

@@ -145,3 +145,17 @@ export interface UpdateMeetingSettingsInput {
   allowChat?: boolean;
   allowReactions?: boolean;
 }
+
+export interface MeetingHistoryQuery {
+  limit?: number;
+  offset?: number;
+  status?: MeetingStatus;
+}
+
+export interface MeetingHistoryResponse {
+  meetings: Meeting[];
+  total: number;
+  limit: number;
+  offset: number;
+  hasMore: boolean;
+}

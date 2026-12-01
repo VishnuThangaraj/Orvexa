@@ -72,24 +72,24 @@ export const MeetingRoomPage: React.FC = () => {
 
   if (isLoading && !currentMeeting) {
     return (
-      <div className="min-h-screen bg-neutral-900 text-white flex flex-col items-center justify-center p-4">
-        <Loader2 className="w-10 h-10 text-blue-500 animate-spin mb-4" />
-        <p className="text-neutral-400 text-sm">Getting meeting ready…</p>
+      <div className="min-h-screen bg-[#f8f9fa] dark:bg-[#202124] text-[#202124] dark:text-white flex flex-col items-center justify-center p-4 transition-colors duration-200">
+        <Loader2 className="w-10 h-10 text-[#1a73e8] dark:text-blue-500 animate-spin mb-4" />
+        <p className="text-[#5f6368] dark:text-neutral-400 text-sm">Getting meeting ready…</p>
       </div>
     );
   }
 
   if (error && !currentMeeting) {
     return (
-      <div className="min-h-screen bg-neutral-900 text-white flex flex-col items-center justify-center p-4 text-center">
-        <div className="w-16 h-16 rounded-full bg-red-950/60 border border-red-800/80 flex items-center justify-center mb-4 text-red-400">
+      <div className="min-h-screen bg-[#f8f9fa] dark:bg-[#202124] text-[#202124] dark:text-white flex flex-col items-center justify-center p-4 text-center transition-colors duration-200">
+        <div className="w-16 h-16 rounded-full bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800/80 flex items-center justify-center mb-4 text-[#c5221f] dark:text-red-400">
           <AlertCircle className="w-8 h-8" />
         </div>
         <h1 className="text-xl font-medium mb-2">Couldn't find that meeting</h1>
-        <p className="text-neutral-400 text-sm max-w-sm mb-6">{error}</p>
+        <p className="text-[#5f6368] dark:text-neutral-400 text-sm max-w-sm mb-6">{error}</p>
         <button
           onClick={() => navigate("/meet")}
-          className="flex items-center gap-2 px-5 py-2.5 bg-neutral-800 hover:bg-neutral-700 text-white text-sm font-medium rounded-full transition"
+          className="flex items-center gap-2 px-5 py-2.5 bg-white hover:bg-slate-100 text-[#202124] border border-slate-300 dark:border-transparent dark:bg-neutral-800 dark:hover:bg-neutral-700 dark:text-white text-sm font-medium rounded-full transition cursor-pointer shadow-xs"
         >
           <ArrowLeft className="w-4 h-4" />
           Return to Meet
@@ -104,17 +104,17 @@ export const MeetingRoomPage: React.FC = () => {
 
   if (currentMeeting.status === "ENDED") {
     return (
-      <div className="min-h-screen bg-neutral-900 text-white flex flex-col items-center justify-center p-4 text-center">
-        <div className="w-16 h-16 rounded-full bg-neutral-800 border border-neutral-700 flex items-center justify-center mb-4 text-neutral-400">
+      <div className="min-h-screen bg-[#f8f9fa] dark:bg-[#202124] text-[#202124] dark:text-white flex flex-col items-center justify-center p-4 text-center transition-colors duration-200">
+        <div className="w-16 h-16 rounded-full bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 flex items-center justify-center mb-4 text-[#5f6368] dark:text-neutral-400">
           <AlertCircle className="w-8 h-8" />
         </div>
         <h1 className="text-xl font-medium mb-2">This meeting has ended</h1>
-        <p className="text-neutral-400 text-sm max-w-sm mb-6">
+        <p className="text-[#5f6368] dark:text-neutral-400 text-sm max-w-sm mb-6">
           The host ended the call or everyone left.
         </p>
         <button
           onClick={() => navigate("/meet")}
-          className="flex items-center gap-2 px-5 py-2.5 bg-neutral-800 hover:bg-neutral-700 text-white text-sm font-medium rounded-full transition"
+          className="flex items-center gap-2 px-5 py-2.5 bg-white hover:bg-slate-100 text-[#202124] border border-slate-300 dark:border-transparent dark:bg-neutral-800 dark:hover:bg-neutral-700 dark:text-white text-sm font-medium rounded-full transition cursor-pointer shadow-xs"
         >
           <ArrowLeft className="w-4 h-4" />
           Return to Meet

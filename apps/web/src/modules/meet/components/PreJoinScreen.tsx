@@ -14,10 +14,15 @@ import {
   Share2,
 } from "lucide-react";
 import { useAuthStore } from "@/modules/auth/store/auth.store";
+import { socketService } from "@/modules/chat/services/socket.service";
 import { useMeetStore } from "../store/meet.store";
 import meetApi from "../api/meet.api";
 import { useMediaStream } from "../hooks/useMediaStream";
 import { useMeetSocket } from "../hooks/useMeetSocket";
+import {
+  formatOrvexaWorkspaceIdentity,
+  formatParticipantsCallLabel,
+} from "../utils/meet.utils";
 import { DeviceSettingsModal } from "./DeviceSettingsModal";
 import type { Meeting } from "../types/meet.types";
 
@@ -67,15 +72,34 @@ export const PreJoinScreen: React.FC<PreJoinScreenProps> = ({
   const isHost = currentUser?.id === meeting.hostId;
   const requiresApproval = meeting.requireApproval && !isHost;
 
+  const refreshMeetingByCode = useMeetStore((state) => state.refreshMeetingByCode);
+  const setWaitingState = useMeetStore((state) => state.setWaitingState);
+
   const { knock, cancelKnock } = useMeetSocket({
     meetingCode,
     onAdmitted: () => {
       onJoin(displayName);
     },
+    onParticipantsUpdated: () => {
+      void refreshMeetingByCode(meetingCode);
+    },
   });
 
+  // Fallback periodic sync when Socket.IO is unavailable (e.g. serverless)
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const socket = socketService.getSocket();
+      if (socket?.connected) return;
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+        return;
+      }
+      void refreshMeetingByCode(meetingCode);
+    }, 5000);
+
+    return () => clearInterval(interval);
+  }, [meetingCode, refreshMeetingByCode]);
+
   // HTTP fallback polling while waiting for host approval when Socket.IO is unavailable
-  const setWaitingState = useMeetStore((state) => state.setWaitingState);
   useEffect(() => {
     if (waitingState !== "knocking") return;
 
@@ -120,50 +144,30 @@ export const PreJoinScreen: React.FC<PreJoinScreenProps> = ({
     cancelKnock();
   };
 
-  // Participant names preview
-  const activeParticipants = meeting.participants?.filter(
-    (p) => !p.leftAt
-  ) || [];
-
-  const participantsLabel = () => {
-    if (activeParticipants.length === 0) {
-      return "No one else is in this call";
-    }
-    const names = activeParticipants
-      .slice(0, 2)
-      .map((p) => p.user?.fullName || "Participant");
-    const count = activeParticipants.length;
-    if (count === 1) {
-      return `${names[0]} is in this call`;
-    }
-    if (count === 2) {
-      return `${names[0]} and ${names[1]} are in this call`;
-    }
-    return `${names[0]}, ${names[1]} and ${count - 2} other${count - 2 > 1 ? "s" : ""} are in this call`;
-  };
+  const participantsLabel = () => formatParticipantsCallLabel(meeting.participants);
 
   return (
-    <div className="min-h-screen bg-neutral-900 text-neutral-100 flex flex-col font-sans">
+    <div className="min-h-screen bg-[#f8f9fa] dark:bg-[#202124] text-[#202124] dark:text-[#e8eaed] flex flex-col font-sans transition-colors duration-200">
       {/* Top Bar */}
-      <header className="h-16 px-6 flex items-center justify-between border-b border-neutral-800">
-        <Link to="/meet" className="flex items-center gap-2 group">
-          <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-sm group-hover:bg-blue-500 transition">
+      <header className="h-16 px-6 flex items-center justify-between bg-white/90 dark:bg-[#202124] border-b border-slate-200/80 dark:border-neutral-800 backdrop-blur-xs">
+        <Link to="/meet" className="flex items-center gap-2.5 group">
+          <div className="w-9 h-9 rounded-xl bg-[#1a73e8] flex items-center justify-center text-white shadow-xs group-hover:bg-[#1557b0] transition">
             <Video className="w-5 h-5" />
           </div>
-          <span className="text-xl font-medium tracking-tight text-white">
-            Orvexa <span className="text-neutral-400 font-normal">Meet</span>
+          <span className="text-xl font-medium tracking-tight text-[#202124] dark:text-white">
+            Orvexa <span className="text-[#5f6368] dark:text-[#9aa0a6] font-normal">Meet</span>
           </span>
         </Link>
 
-        {/* User profile / email */}
+        {/* User profile */}
         <div className="flex items-center gap-3">
           <div className="text-right hidden sm:block">
-            <p className="text-xs text-neutral-400 font-medium">Signed in as</p>
-            <p className="text-sm text-neutral-200 font-medium truncate max-w-[200px]">
-              {currentUser?.email || "Guest"}
+            <p className="text-xs text-[#5f6368] dark:text-[#9aa0a6] font-medium">Signed in as</p>
+            <p className="text-sm text-[#202124] dark:text-[#e8eaed] font-medium truncate max-w-[200px]">
+              {formatOrvexaWorkspaceIdentity(currentUser)}
             </p>
           </div>
-          <div className="w-9 h-9 rounded-full bg-blue-600 flex items-center justify-center font-semibold text-sm text-white shadow-xs">
+          <div className="w-9 h-9 rounded-full bg-[#1a73e8] flex items-center justify-center font-semibold text-sm text-white shadow-xs">
             {displayName.charAt(0).toUpperCase()}
           </div>
         </div>
@@ -173,7 +177,7 @@ export const PreJoinScreen: React.FC<PreJoinScreenProps> = ({
       <main className="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 lg:p-8 flex flex-col lg:flex-row items-center justify-center gap-8 lg:gap-16">
         {/* Left Column: Camera Preview Box */}
         <div className="w-full lg:w-3/5 flex flex-col items-center">
-          <div className="relative w-full aspect-video max-w-xl bg-neutral-800/80 rounded-2xl overflow-hidden shadow-2xl border border-neutral-700/60 flex items-center justify-center">
+          <div className="relative w-full aspect-video max-w-xl bg-[#202124] dark:bg-[#2d2e30] rounded-2xl overflow-hidden shadow-xl dark:shadow-2xl border border-slate-200 dark:border-neutral-700/60 flex items-center justify-center">
             {/* Live Video Track */}
             {isCameraEnabled && !permissionDenied ? (
               <video
@@ -185,7 +189,7 @@ export const PreJoinScreen: React.FC<PreJoinScreenProps> = ({
               />
             ) : (
               <div className="flex flex-col items-center justify-center p-6 text-center">
-                <div className="w-24 h-24 rounded-full bg-blue-600 flex items-center justify-center text-3xl font-semibold text-white shadow-lg mb-3">
+                <div className="w-24 h-24 rounded-full bg-[#1a73e8] flex items-center justify-center text-3xl font-semibold text-white shadow-lg mb-3">
                   {displayName.charAt(0).toUpperCase()}
                 </div>
                 <p className="text-neutral-300 text-sm font-medium">Camera is off</p>
@@ -210,10 +214,10 @@ export const PreJoinScreen: React.FC<PreJoinScreenProps> = ({
                 type="button"
                 onClick={toggleMic}
                 aria-label={isMicEnabled ? "Turn off microphone" : "Turn on microphone"}
-                className={`w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition-all ${
+                className={`w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition-all cursor-pointer ${
                   isMicEnabled
-                    ? "bg-neutral-800/90 hover:bg-neutral-700/90 text-white border border-neutral-600/80"
-                    : "bg-red-600 hover:bg-red-500 text-white"
+                    ? "bg-[#3c4043]/90 hover:bg-[#4a4e52] text-white border border-white/15"
+                    : "bg-[#ea4335] hover:bg-[#d93025] text-white"
                 }`}
               >
                 {isMicEnabled ? (
@@ -228,10 +232,10 @@ export const PreJoinScreen: React.FC<PreJoinScreenProps> = ({
                 type="button"
                 onClick={toggleCamera}
                 aria-label={isCameraEnabled ? "Turn off camera" : "Turn on camera"}
-                className={`w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition-all ${
+                className={`w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition-all cursor-pointer ${
                   isCameraEnabled
-                    ? "bg-neutral-800/90 hover:bg-neutral-700/90 text-white border border-neutral-600/80"
-                    : "bg-red-600 hover:bg-red-500 text-white"
+                    ? "bg-[#3c4043]/90 hover:bg-[#4a4e52] text-white border border-white/15"
+                    : "bg-[#ea4335] hover:bg-[#d93025] text-white"
                 }`}
               >
                 {isCameraEnabled ? (
@@ -246,7 +250,7 @@ export const PreJoinScreen: React.FC<PreJoinScreenProps> = ({
                 type="button"
                 onClick={() => setIsSettingsOpen(true)}
                 aria-label="Audio and video settings"
-                className="w-12 h-12 rounded-full bg-neutral-800/90 hover:bg-neutral-700/90 text-white border border-neutral-600/80 flex items-center justify-center shadow-lg transition-all"
+                className="w-12 h-12 rounded-full bg-[#3c4043]/90 hover:bg-[#4a4e52] text-white border border-white/15 flex items-center justify-center shadow-lg transition-all cursor-pointer"
               >
                 <Settings className="w-5 h-5" />
               </button>
@@ -255,11 +259,11 @@ export const PreJoinScreen: React.FC<PreJoinScreenProps> = ({
 
           {/* Permission / Hardware Error Alerts */}
           {permissionDenied && (
-            <div className="mt-4 w-full max-w-xl bg-amber-950/60 border border-amber-600/40 rounded-xl p-3 flex items-start gap-3 text-amber-200 text-xs">
-              <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+            <div className="mt-4 w-full max-w-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-600/40 rounded-xl p-3 flex items-start gap-3 text-amber-900 dark:text-amber-200 text-xs">
+              <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
               <div>
                 <p className="font-semibold">Permissions restricted</p>
-                <p className="text-amber-300/90 mt-0.5">
+                <p className="text-amber-800/90 dark:text-amber-300/90 mt-0.5">
                   Microphone or camera permission was blocked. You can still join the call to listen and watch.
                 </p>
               </div>
@@ -267,8 +271,8 @@ export const PreJoinScreen: React.FC<PreJoinScreenProps> = ({
           )}
 
           {errorMessage && !permissionDenied && (
-            <div className="mt-4 w-full max-w-xl bg-neutral-800/60 border border-neutral-700 rounded-xl p-3 flex items-start gap-3 text-neutral-300 text-xs">
-              <AlertCircle className="w-4 h-4 text-neutral-400 shrink-0 mt-0.5" />
+            <div className="mt-4 w-full max-w-xl bg-white dark:bg-[#2d2e30] border border-slate-200 dark:border-neutral-700 rounded-xl p-3 flex items-start gap-3 text-[#5f6368] dark:text-neutral-300 text-xs shadow-2xs">
+              <AlertCircle className="w-4 h-4 text-slate-400 dark:text-neutral-400 shrink-0 mt-0.5" />
               <span>{errorMessage}</span>
             </div>
           )}
@@ -277,15 +281,20 @@ export const PreJoinScreen: React.FC<PreJoinScreenProps> = ({
         {/* Right Column: Join Action Card */}
         <div className="w-full lg:w-2/5 flex flex-col items-center lg:items-start max-w-md text-center lg:text-left">
           <div className="space-y-2 mb-6">
-            <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-white">
+            <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#202124] dark:text-[#e8eaed]">
               {waitingState === "knocking"
                 ? "Asking to be let in…"
                 : waitingState === "denied"
                 ? "You can't join this call"
                 : "Ready to join?"}
             </h1>
-            <p className="text-sm text-neutral-400 flex items-center justify-center lg:justify-start gap-2">
-              <Users className="w-4 h-4 text-neutral-500" />
+            {meeting.title && (
+              <p className="text-sm font-medium text-[#3c4043] dark:text-[#c4c7c5] truncate max-w-sm">
+                {meeting.title}
+              </p>
+            )}
+            <p className="text-sm text-[#5f6368] dark:text-[#9aa0a6] flex items-center justify-center lg:justify-start gap-2">
+              <Users className="w-4 h-4 text-[#5f6368] dark:text-neutral-500" />
               <span>{participantsLabel()}</span>
             </p>
           </div>
@@ -293,7 +302,7 @@ export const PreJoinScreen: React.FC<PreJoinScreenProps> = ({
           {/* Editable Display Name if guest */}
           {!currentUser && (
             <div className="w-full mb-5 text-left">
-              <label className="block text-xs font-semibold text-neutral-400 uppercase tracking-wider mb-1.5">
+              <label className="block text-xs font-semibold text-[#5f6368] dark:text-neutral-400 uppercase tracking-wider mb-1.5">
                 Your name
               </label>
               <input
@@ -301,7 +310,7 @@ export const PreJoinScreen: React.FC<PreJoinScreenProps> = ({
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 placeholder="Enter your name"
-                className="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2.5 text-sm text-white placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
+                className="w-full bg-white dark:bg-[#2d2e30] border border-slate-300 dark:border-neutral-700 rounded-lg px-4 py-2.5 text-sm text-[#202124] dark:text-white placeholder-slate-400 dark:placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-[#1a73e8] transition"
               />
             </div>
           )}
@@ -313,7 +322,7 @@ export const PreJoinScreen: React.FC<PreJoinScreenProps> = ({
                 type="button"
                 onClick={handlePrimaryAction}
                 disabled={isJoining || !displayName.trim()}
-                className="w-full sm:flex-1 py-3 px-6 bg-blue-600 hover:bg-blue-500 text-white font-medium text-sm rounded-full shadow-md transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full sm:flex-1 py-3 px-6 bg-[#1a73e8] hover:bg-[#1557b0] dark:bg-blue-600 dark:hover:bg-blue-500 text-white font-medium text-sm rounded-full shadow-md transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 {isJoining ? (
                   <>
@@ -330,20 +339,20 @@ export const PreJoinScreen: React.FC<PreJoinScreenProps> = ({
           )}
 
           {waitingState === "knocking" && (
-            <div className="w-full bg-neutral-800/80 border border-neutral-700 rounded-2xl p-5 text-center space-y-4">
+            <div className="w-full bg-white dark:bg-[#2d2e30] border border-slate-200 dark:border-neutral-700 rounded-2xl p-5 text-center space-y-4 shadow-sm">
               <div className="flex justify-center">
-                <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
+                <Loader2 className="w-8 h-8 text-[#1a73e8] dark:text-blue-400 animate-spin" />
               </div>
               <div>
-                <p className="text-sm font-medium text-white">Waiting for the host</p>
-                <p className="text-xs text-neutral-400 mt-1">
+                <p className="text-sm font-medium text-[#202124] dark:text-white">Waiting for the host</p>
+                <p className="text-xs text-[#5f6368] dark:text-neutral-400 mt-1">
                   Someone in the call will let you in shortly.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={handleCancelKnock}
-                className="px-5 py-2 text-sm text-neutral-300 hover:text-white bg-neutral-700 hover:bg-neutral-600 rounded-full transition"
+                className="px-5 py-2 text-sm text-[#202124] dark:text-neutral-200 bg-slate-100 hover:bg-slate-200 dark:bg-neutral-700 dark:hover:bg-neutral-600 rounded-full transition cursor-pointer"
               >
                 Cancel
               </button>
@@ -351,14 +360,14 @@ export const PreJoinScreen: React.FC<PreJoinScreenProps> = ({
           )}
 
           {waitingState === "denied" && (
-            <div className="w-full bg-red-950/40 border border-red-800/60 rounded-2xl p-5 text-center space-y-4">
-              <p className="text-sm font-medium text-red-300">
+            <div className="w-full bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 rounded-2xl p-5 text-center space-y-4">
+              <p className="text-sm font-medium text-[#c5221f] dark:text-red-300">
                 The host denied your request to join this meeting.
               </p>
               <button
                 type="button"
                 onClick={() => navigate("/meet")}
-                className="px-5 py-2 text-sm text-white bg-neutral-800 hover:bg-neutral-700 rounded-full transition"
+                className="px-5 py-2 text-sm text-white bg-[#202124] hover:bg-slate-800 dark:bg-neutral-800 dark:hover:bg-neutral-700 rounded-full transition cursor-pointer"
               >
                 Return to Meet
               </button>
@@ -366,20 +375,20 @@ export const PreJoinScreen: React.FC<PreJoinScreenProps> = ({
           )}
 
           {/* Meeting Info & Copy Link Section */}
-          <div className="mt-8 pt-6 border-t border-neutral-800 w-full flex items-center justify-between text-xs text-neutral-400">
+          <div className="mt-8 pt-6 border-t border-slate-200 dark:border-neutral-800 w-full flex items-center justify-between text-xs text-[#5f6368] dark:text-neutral-400">
             <div className="flex items-center gap-2">
-              <Share2 className="w-4 h-4 text-neutral-500" />
-              <span className="font-mono text-neutral-300">{meetingCode}</span>
+              <Share2 className="w-4 h-4 text-[#5f6368] dark:text-neutral-500" />
+              <span className="font-mono text-[#202124] dark:text-neutral-300">{meetingCode}</span>
             </div>
             <button
               type="button"
               onClick={handleCopyLink}
-              className="flex items-center gap-1.5 text-blue-400 hover:text-blue-300 transition"
+              className="flex items-center gap-1.5 text-[#1a73e8] hover:text-[#1557b0] dark:text-[#8ab4f8] dark:hover:text-blue-300 font-medium transition cursor-pointer"
             >
               {isCopied ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  <span className="text-emerald-400 font-medium">Copied!</span>
+                  <Check className="w-3.5 h-3.5 text-[#137333] dark:text-emerald-400" />
+                  <span className="text-[#137333] dark:text-emerald-400 font-medium">Copied!</span>
                 </>
               ) : (
                 <>

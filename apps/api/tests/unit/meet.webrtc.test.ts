@@ -212,5 +212,23 @@ test("Meet WebRTC Fallback & Signaling Unit Tests", async (t) => {
     // 4. Knock for unknown user inserts PENDING state
     const knockRes = await meetService.knockMeeting(33n, code);
     assert.equal(knockRes.status, "PENDING");
+
+    // 5. Verify emitParticipantsUpdated is invoked on join and leave
+    const emittedCodes: string[] = [];
+    const origEmit = (meetService as any).emitParticipantsUpdated.bind(meetService);
+    (meetService as any).emitParticipantsUpdated = (c: string) => {
+      emittedCodes.push(c);
+      origEmit(c); // exercises no-op catch when IO is uninitialized
+    };
+
+    const origLK = env.isLiveKitConfigured;
+    env.isLiveKitConfigured = false;
+    try {
+      await meetService.generateLiveKitToken(hostId, code);
+    } finally {
+      env.isLiveKitConfigured = origLK;
+    }
+    await meetService.leaveMeeting(guestId, code);
+    assert.deepEqual(emittedCodes, [code, code]);
   });
 });

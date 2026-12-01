@@ -570,25 +570,20 @@ export function useWebRtcMesh({
       setScreenStream(null);
     }
     stopLocalCameraStream();
-    if (meetingCode) {
-      void meetApi.leaveMeeting(meetingCode).catch(() => {});
-    }
-  }, [closePeer, meetingCode, stopLocalCameraStream]);
+  }, [closePeer, stopLocalCameraStream]);
 
   // Clean up on unmount when active
   useEffect(() => {
     if (!enabled) return;
+    const peers = peersRef.current;
     return () => {
-      Array.from(peersRef.current.keys()).forEach((peerId) => closePeer(peerId, false));
+      Array.from(peers.keys()).forEach((peerId) => closePeer(peerId, false));
       if (screenStreamRef.current) {
         screenStreamRef.current.getTracks().forEach((t) => t.stop());
         screenStreamRef.current = null;
       }
-      if (meetingCode) {
-        void meetApi.leaveMeeting(meetingCode).catch(() => {});
-      }
     };
-  }, [enabled, meetingCode, closePeer]);
+  }, [enabled, closePeer]);
 
   const localFallbackTile: FallbackParticipantTileData | null = enabled
     ? {

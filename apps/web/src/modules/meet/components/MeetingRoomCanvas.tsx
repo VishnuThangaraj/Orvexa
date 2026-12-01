@@ -1,6 +1,15 @@
-import React from "react";
-import { Participant, LocalParticipant, RemoteParticipant } from "livekit-client";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  Participant,
+  LocalParticipant,
+  RemoteParticipant,
+  Track,
+} from "livekit-client";
 import { ParticipantTile } from "./ParticipantTile";
+import {
+  computeMeetGridLayout,
+  chunkTilesIntoRows,
+} from "../utils/meetGridLayout";
 import type { ReactionItem, HandRaiseItem } from "../hooks/useMeetingRoom";
 import type { FallbackParticipantTileData } from "../types/meet.types";
 
@@ -21,6 +30,13 @@ interface MeetingRoomCanvasProps {
   remoteFallbackPeers?: FallbackParticipantTileData[];
 }
 
+interface CanvasParticipantItem {
+  participant: Participant | null;
+  fallbackPeer: FallbackParticipantTileData | null;
+  isLocal: boolean;
+  identity: string;
+}
+
 export const MeetingRoomCanvas: React.FC<MeetingRoomCanvasProps> = ({
   layoutMode,
   localParticipant,
@@ -35,13 +51,41 @@ export const MeetingRoomCanvas: React.FC<MeetingRoomCanvasProps> = ({
   localFallbackTile,
   remoteFallbackPeers = [],
 }) => {
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const [stageSize, setStageSize] = useState<{ width: number; height: number }>({
+    width: 0,
+    height: 0,
+  });
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+
+    const updateSize = (width: number, height: number) => {
+      const nextW = Math.floor(width);
+      const nextH = Math.floor(height);
+      setStageSize((prev) =>
+        prev.width === nextW && prev.height === nextH
+          ? prev
+          : { width: nextW, height: nextH },
+      );
+    };
+
+    updateSize(el.clientWidth, el.clientHeight);
+
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (entry) {
+        updateSize(entry.contentRect.width, entry.contentRect.height);
+      }
+    });
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   // Combine all participants: local + remotes (LiveKit or WebRTC P2P fallback)
-  const allParticipants: Array<{
-    participant: Participant | null;
-    fallbackPeer: FallbackParticipantTileData | null;
-    isLocal: boolean;
-    identity: string;
-  }> = [];
+  const allParticipants: CanvasParticipantItem[] = [];
 
   if (localParticipant) {
     allParticipants.push({
@@ -81,24 +125,76 @@ export const MeetingRoomCanvas: React.FC<MeetingRoomCanvasProps> = ({
 
   const totalCount = allParticipants.length;
 
-  // Determine spotlight target (pinned participant, or primary speaker, or first remote, or local)
+  const isItemScreenSharing = (item: CanvasParticipantItem) =>
+    Boolean(item.participant?.getTrackPublication?.(Track.Source.ScreenShare)?.track) ||
+    Boolean(item.fallbackPeer?.isScreenSharing);
+
+  // Determine spotlight target (pinned, active screen share, primary speaker, first remote, or local)
   const spotlightTarget =
     allParticipants.find((p) => p.identity === pinnedParticipantId) ||
+    allParticipants.find((p) => isItemScreenSharing(p)) ||
     allParticipants.find((p) =>
-      activeSpeakers.some((s) => s.identity === p.identity)
+      activeSpeakers.some((s) => s.identity === p.identity),
     ) ||
     allParticipants.find((p) => !p.isLocal) ||
     allParticipants[0];
 
   const sidebarOthers = allParticipants.filter(
-    (p) => p.identity !== spotlightTarget?.identity
+    (p) => p.identity !== spotlightTarget?.identity,
   );
 
   const isHandRaised = (identity: string) =>
     raisedHands.some((h) => h.participantId === identity);
 
+  const renderTile = (item: CanvasParticipantItem) => (
+    <ParticipantTile
+      participant={item.participant}
+      fallbackPeer={item.fallbackPeer}
+      isLocal={item.isLocal}
+      isPinned={pinnedParticipantId === item.identity}
+      onTogglePin={onTogglePin}
+      isHandRaised={isHandRaised(item.identity)}
+      fallbackStream={item.isLocal ? fallbackStream : null}
+      fallbackUser={item.isLocal ? fallbackUser : null}
+    />
+  );
+
+  const hasMeasuredStage = stageSize.width > 0 && stageSize.height > 0;
+  const gridGap = stageSize.width > 0 && stageSize.width < 640 ? 8 : 12;
+
+  const tiledLayout = computeMeetGridLayout({
+    width: stageSize.width,
+    height: stageSize.height,
+    count: totalCount,
+    gap: gridGap,
+  });
+  const tiledRows = chunkTilesIntoRows(allParticipants, tiledLayout.cols);
+
+  const spotlightLayout = computeMeetGridLayout({
+    width: stageSize.width,
+    height: stageSize.height,
+    count: 1,
+    gap: 0,
+  });
+
+  const isSidebarDesktop = stageSize.width >= 768;
+  const sidebarStripWidth = 240;
+  const sidebarStripHeight = 112;
+  const sidebarMainLayout = computeMeetGridLayout({
+    width:
+      sidebarOthers.length > 0 && isSidebarDesktop
+        ? Math.max(0, stageSize.width - sidebarStripWidth - 16)
+        : stageSize.width,
+    height:
+      sidebarOthers.length > 0 && !isSidebarDesktop
+        ? Math.max(0, stageSize.height - sidebarStripHeight - 12)
+        : stageSize.height,
+    count: 1,
+    gap: 0,
+  });
+
   return (
-    <div className="relative flex-1 w-full h-full p-3 sm:p-4 md:p-6 overflow-hidden flex items-center justify-center bg-[#202124]">
+    <div className="relative flex-1 min-w-0 h-full p-3 sm:p-4 md:p-5 overflow-hidden flex items-center justify-center bg-[#202124]">
       {/* Floating Reactions Overlay (Bottom-Left) */}
       <div className="absolute bottom-4 left-6 z-30 pointer-events-none flex flex-col gap-2 max-w-xs">
         {reactions.map((r) => (
@@ -114,95 +210,113 @@ export const MeetingRoomCanvas: React.FC<MeetingRoomCanvasProps> = ({
         ))}
       </div>
 
-      {/* Mode 1: Spotlight */}
-      {layoutMode === "spotlight" && spotlightTarget && (
-        <div className="w-full h-full max-w-6xl max-h-[85vh] flex items-center justify-center">
-          <ParticipantTile
-            participant={spotlightTarget.participant}
-            fallbackPeer={spotlightTarget.fallbackPeer}
-            isLocal={spotlightTarget.isLocal}
-            isPinned={pinnedParticipantId === spotlightTarget.identity}
-            onTogglePin={onTogglePin}
-            isHandRaised={isHandRaised(spotlightTarget.identity)}
-            fallbackStream={spotlightTarget.isLocal ? fallbackStream : null}
-            fallbackUser={spotlightTarget.isLocal ? fallbackUser : null}
-          />
-        </div>
-      )}
-
-      {/* Mode 2: Sidebar */}
-      {layoutMode === "sidebar" && spotlightTarget && (
-        <div className="w-full h-full flex flex-col md:flex-row gap-4 items-center justify-center">
-          {/* Main Stage */}
-          <div className="flex-1 w-full h-full max-h-[85vh] flex items-center justify-center">
-            <ParticipantTile
-              participant={spotlightTarget.participant}
-              fallbackPeer={spotlightTarget.fallbackPeer}
-              isLocal={spotlightTarget.isLocal}
-              isPinned={pinnedParticipantId === spotlightTarget.identity}
-              onTogglePin={onTogglePin}
-              isHandRaised={isHandRaised(spotlightTarget.identity)}
-              fallbackStream={spotlightTarget.isLocal ? fallbackStream : null}
-              fallbackUser={spotlightTarget.isLocal ? fallbackUser : null}
-            />
-          </div>
-
-          {/* Right vertical thumbnail strip */}
-          {sidebarOthers.length > 0 && (
-            <div className="w-full md:w-64 md:h-full max-h-[85vh] overflow-y-auto flex md:flex-col gap-3 py-2 shrink-0">
-              {sidebarOthers.map((item) => (
-                <div key={item.identity} className="aspect-video w-48 md:w-full shrink-0">
-                  <ParticipantTile
-                    participant={item.participant}
-                    fallbackPeer={item.fallbackPeer}
-                    isLocal={item.isLocal}
-                    isPinned={pinnedParticipantId === item.identity}
-                    onTogglePin={onTogglePin}
-                    isHandRaised={isHandRaised(item.identity)}
-                    fallbackStream={item.isLocal ? fallbackStream : null}
-                    fallbackUser={item.isLocal ? fallbackUser : null}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Mode 3: Tiled Grid (Auto-grid) */}
-      {layoutMode === "tiled" && (
-        <div
-          className={`w-full h-full max-h-[85vh] grid gap-3 sm:gap-4 place-items-center items-center justify-center ${
-            totalCount === 1
-              ? "grid-cols-1 max-w-4xl"
-              : totalCount === 2
-              ? "grid-cols-1 md:grid-cols-2 max-w-5xl"
-              : totalCount <= 4
-              ? "grid-cols-2 max-w-5xl"
-              : totalCount <= 6
-              ? "grid-cols-2 md:grid-cols-3 max-w-6xl"
-              : "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 max-w-7xl"
-          }`}
-        >
-          {allParticipants.map((item) => (
+      {/* Measured Stage Container */}
+      <div
+        ref={stageRef}
+        className="w-full h-full flex items-center justify-center overflow-hidden"
+      >
+        {/* Mode 1: Spotlight */}
+        {layoutMode === "spotlight" && spotlightTarget && (
+          <div className="w-full h-full flex items-center justify-center">
             <div
-              key={item.identity}
-              className="w-full h-full min-h-[180px] max-h-[70vh] aspect-video flex items-center justify-center"
+              style={
+                hasMeasuredStage && spotlightLayout.tileWidth > 0
+                  ? {
+                      width: `${spotlightLayout.tileWidth}px`,
+                      height: `${spotlightLayout.tileHeight}px`,
+                    }
+                  : undefined
+              }
+              className={
+                hasMeasuredStage && spotlightLayout.tileWidth > 0
+                  ? "shrink-0"
+                  : "w-full max-w-5xl aspect-video"
+              }
             >
-              <ParticipantTile
-                participant={item.participant}
-                fallbackPeer={item.fallbackPeer}
-                isLocal={item.isLocal}
-                isPinned={pinnedParticipantId === item.identity}
-                onTogglePin={onTogglePin}
-                isHandRaised={isHandRaised(item.identity)}
-                fallbackStream={item.isLocal ? fallbackStream : null}
-                fallbackUser={item.isLocal ? fallbackUser : null}
-              />
+              {renderTile(spotlightTarget)}
             </div>
-          ))}
-        </div>
-      )}
+          </div>
+        )}
+
+        {/* Mode 2: Sidebar */}
+        {layoutMode === "sidebar" && spotlightTarget && (
+          <div className="w-full h-full flex flex-col md:flex-row gap-3 md:gap-4 items-center justify-center">
+            {/* Main Stage */}
+            <div className="flex-1 min-w-0 min-h-0 w-full h-full flex items-center justify-center">
+              <div
+                style={
+                  hasMeasuredStage && sidebarMainLayout.tileWidth > 0
+                    ? {
+                        width: `${sidebarMainLayout.tileWidth}px`,
+                        height: `${sidebarMainLayout.tileHeight}px`,
+                      }
+                    : undefined
+                }
+                className={
+                  hasMeasuredStage && sidebarMainLayout.tileWidth > 0
+                    ? "shrink-0"
+                    : "w-full max-w-5xl aspect-video"
+                }
+              >
+                {renderTile(spotlightTarget)}
+              </div>
+            </div>
+
+            {/* Right / Bottom Thumbnail Strip */}
+            {sidebarOthers.length > 0 && (
+              <div className="w-full md:w-60 h-28 md:h-full overflow-x-auto md:overflow-x-hidden md:overflow-y-auto flex flex-row md:flex-col gap-2.5 md:gap-3 shrink-0 items-center md:items-stretch justify-start">
+                {sidebarOthers.map((item) => (
+                  <div
+                    key={item.identity}
+                    className="aspect-video h-full md:h-auto md:w-full shrink-0"
+                  >
+                    {renderTile(item)}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Mode 3: Tiled Grid (Stage-Aware Centered Rows) */}
+        {layoutMode === "tiled" && (
+          <div
+            className={`w-full h-full flex flex-col items-center ${
+              tiledLayout.isScrollable
+                ? "justify-start overflow-y-auto py-1"
+                : "justify-center overflow-hidden"
+            }`}
+            style={{ gap: `${gridGap}px` }}
+          >
+            {hasMeasuredStage && tiledLayout.tileWidth > 0 ? (
+              tiledRows.map((row, rowIndex) => (
+                <div
+                  key={`row-${rowIndex}`}
+                  className="flex items-center justify-center shrink-0"
+                  style={{ gap: `${gridGap}px` }}
+                >
+                  {row.map((item) => (
+                    <div
+                      key={item.identity}
+                      style={{
+                        width: `${tiledLayout.tileWidth}px`,
+                        height: `${tiledLayout.tileHeight}px`,
+                      }}
+                      className="shrink-0"
+                    >
+                      {renderTile(item)}
+                    </div>
+                  ))}
+                </div>
+              ))
+            ) : (
+              <div className="w-full max-w-4xl aspect-video">
+                {allParticipants[0] && renderTile(allParticipants[0])}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 };

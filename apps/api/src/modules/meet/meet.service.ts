@@ -16,6 +16,8 @@ import type {
   PostMeetSignalDto,
   MeetSignalItem,
   MeetSignalsPollResponse,
+  ListMeetingHistoryQuery,
+  MeetingHistoryResponse,
 } from "./meet.types.js";
 
 export class MeetService {
@@ -34,6 +36,17 @@ export class MeetService {
       env.LIVEKIT_API_KEY,
       env.LIVEKIT_WEBHOOK_SECRET,
     );
+  }
+
+  private emitParticipantsUpdated(meetingCode: string): void {
+    try {
+      const io = getIO();
+      io.to(`meet:${meetingCode}`).emit("meet:participants_updated", {
+        meetingCode,
+      });
+    } catch {
+      // Socket.IO unavailable on serverless runtimes or unit tests
+    }
   }
 
   private formatMeeting(meeting: any, currentUserId?: bigint): MeetingResponse {
@@ -207,6 +220,26 @@ export class MeetService {
     return meetings.map((m: any) => this.formatMeeting(m, userId));
   }
 
+  // Paginated meeting history (live, scheduled, ended, cancelled)
+  async listUserMeetingHistory(
+    userId: bigint,
+    query: ListMeetingHistoryQuery,
+  ): Promise<MeetingHistoryResponse> {
+    const { limit, offset, status } = query;
+    const { meetings, total } = await this.meetRepository.listUserMeetingsPaginated(
+      userId,
+      { limit, offset, status },
+    );
+    const formatted = meetings.map((m: any) => this.formatMeeting(m, userId));
+    return {
+      meetings: formatted,
+      total,
+      limit,
+      offset,
+      hasMore: offset + formatted.length < total,
+    };
+  }
+
   // Generate LiveKit token for authenticated, authorized participant
   async generateLiveKitToken(
     userId: bigint,
@@ -273,6 +306,8 @@ export class MeetService {
         startedAt: meeting.startedAt || new Date(),
       });
     }
+
+    this.emitParticipantsUpdated(code);
 
     // Build LiveKit AccessToken
     const at = new AccessToken(env.LIVEKIT_API_KEY, env.LIVEKIT_API_SECRET, {
@@ -514,6 +549,7 @@ export class MeetService {
     if (!meeting) throw new AppError("Meeting not found", 404);
 
     await this.meetRepository.recordParticipantLeave(meeting.id, userId);
+    this.emitParticipantsUpdated(code);
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -839,6 +875,7 @@ export class MeetService {
             try {
               const uId = BigInt(event.participant.identity);
               await this.meetRepository.recordParticipantJoin(meeting.id, uId);
+              this.emitParticipantsUpdated(meeting.meetingCode);
             } catch {}
           }
           break;
@@ -848,6 +885,7 @@ export class MeetService {
             try {
               const uId = BigInt(event.participant.identity);
               await this.meetRepository.recordParticipantLeave(meeting.id, uId);
+              this.emitParticipantsUpdated(meeting.meetingCode);
             } catch {}
           }
           break;

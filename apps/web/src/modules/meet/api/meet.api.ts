@@ -9,6 +9,8 @@ import type {
   MeetSignalKind,
   MeetSignalItem,
   MeetSignalsPollResponse,
+  MeetingHistoryQuery,
+  MeetingHistoryResponse,
 } from "../types/meet.types";
 
 export const meetApi = {
@@ -24,6 +26,15 @@ export const meetApi = {
 
   listMyMeetings: async (): Promise<Meeting[]> => {
     const res = await api.get<ApiResponse<Meeting[]>>("/meet");
+    return res.data.data;
+  },
+
+  listMeetingHistory: async (
+    params: MeetingHistoryQuery = {},
+  ): Promise<MeetingHistoryResponse> => {
+    const res = await api.get<ApiResponse<MeetingHistoryResponse>>("/meet/history", {
+      params,
+    });
     return res.data.data;
   },
 

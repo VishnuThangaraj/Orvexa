@@ -67,14 +67,15 @@ export const ParticipantTile: React.FC<ParticipantTileProps> = ({
   }, [participant]);
 
   // Parse metadata
+  const rawMetadata = participant?.metadata;
   const metadata = useMemo(() => {
-    if (!participant?.metadata) return {};
+    if (!rawMetadata) return {};
     try {
-      return JSON.parse(participant.metadata);
+      return JSON.parse(rawMetadata);
     } catch {
       return {};
     }
-  }, [participant?.metadata]);
+  }, [rawMetadata]);
 
   const displayName =
     metadata.fullName ||
@@ -181,15 +182,17 @@ export const ParticipantTile: React.FC<ParticipantTileProps> = ({
   const tileIdentity =
     participant?.identity || fallbackPeer?.id || (isLocal ? "local-user" : "participant");
 
-  const shouldMirrorLocalVideo =
-    isLocal && !screenPub && !(fallbackPeer?.isScreenSharing ?? false);
+  const isScreenSharing =
+    Boolean(screenPub?.track) || Boolean(fallbackPeer?.isScreenSharing);
+
+  const shouldMirrorLocalVideo = isLocal && !isScreenSharing;
 
   return (
     <div
       className={`group relative w-full h-full bg-[#3c4043] rounded-2xl overflow-hidden flex items-center justify-center transition-all duration-200 select-none ${
         isSpeaking
-          ? "ring-4 ring-blue-500 shadow-lg shadow-blue-500/20"
-          : "border border-neutral-700/60"
+          ? "ring-3 ring-[#8ab4f8] shadow-lg shadow-[#8ab4f8]/20"
+          : "border border-white/10"
       } ${className}`}
     >
       {/* Remote Audio element */}
@@ -202,14 +205,14 @@ export const ParticipantTile: React.FC<ParticipantTileProps> = ({
           autoPlay
           playsInline
           muted={isLocal || Boolean(fallbackPeer)}
-          className={`w-full h-full object-cover ${
-            shouldMirrorLocalVideo ? "-scale-x-100" : ""
-          }`}
+          className={`w-full h-full ${
+            isScreenSharing ? "object-contain bg-black" : "object-cover"
+          } ${shouldMirrorLocalVideo ? "-scale-x-100" : ""}`}
         />
       ) : (
         /* Avatar Initial Fallback */
-        <div className="flex flex-col items-center justify-center p-4">
-          <div className="w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 rounded-full bg-blue-600 text-white flex items-center justify-center text-3xl sm:text-4xl font-semibold shadow-lg">
+        <div className="flex flex-col items-center justify-center p-3">
+          <div className="w-14 h-14 sm:w-20 sm:h-20 md:w-24 md:h-24 rounded-full bg-[#1a73e8] text-white flex items-center justify-center text-xl sm:text-2xl md:text-3xl font-semibold shadow-lg">
             {avatarUrl ? (
               <img
                 src={avatarUrl}
@@ -236,8 +239,8 @@ export const ParticipantTile: React.FC<ParticipantTileProps> = ({
         <button
           onClick={() => onTogglePin(tileIdentity)}
           aria-label={isPinned ? "Unpin tile" : "Pin tile to stage"}
-          className={`absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center bg-black/60 hover:bg-black/80 text-white backdrop-blur-xs transition ${
-            isPinned ? "opacity-100 text-blue-400" : "opacity-0 group-hover:opacity-100"
+          className={`absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center bg-[#202124]/75 hover:bg-[#202124]/95 text-white backdrop-blur-xs transition cursor-pointer ${
+            isPinned ? "opacity-100 text-[#8ab4f8]" : "opacity-0 group-hover:opacity-100"
           }`}
         >
           {isPinned ? <PinOff className="w-4 h-4" /> : <Pin className="w-4 h-4" />}
@@ -245,10 +248,11 @@ export const ParticipantTile: React.FC<ParticipantTileProps> = ({
       )}
 
       {/* Bottom Left: Name pill with audio status */}
-      <div className="absolute bottom-3 left-3 flex items-center gap-2 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-full text-xs font-medium text-white max-w-[85%] shadow-sm">
+      <div className="absolute bottom-3 left-3 flex items-center gap-2 bg-[#202124]/75 backdrop-blur-md px-2.5 py-1 rounded-full text-xs font-medium text-white max-w-[88%] shadow-sm">
         <span className="truncate">
           {displayName}
           {isLocal && " (You)"}
+          {isScreenSharing && " · Presenting"}
         </span>
         {isAudioMuted && (
           <div className="w-4 h-4 rounded-full bg-red-600 flex items-center justify-center shrink-0">

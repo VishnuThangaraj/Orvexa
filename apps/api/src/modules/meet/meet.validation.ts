@@ -50,3 +50,9 @@ export const postSignalSchema = z.object({
   ]),
   payload: z.record(z.string(), z.unknown()).optional().default({}),
 });
+
+export const listMeetingHistoryQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).default(18),
+  offset: z.coerce.number().int().min(0).default(0),
+  status: z.enum(["SCHEDULED", "LIVE", "ENDED", "CANCELLED"]).optional(),
+});

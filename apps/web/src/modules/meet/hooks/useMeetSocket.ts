@@ -1,4 +1,4 @@
-import { useEffect, useCallback } from "react";
+import { useEffect, useCallback, useRef } from "react";
 import { socketService } from "@/modules/chat/services/socket.service";
 import meetApi from "../api/meet.api";
 import { useMeetStore } from "../store/meet.store";
@@ -9,6 +9,7 @@ export interface UseMeetSocketOptions {
   onAdmitted?: () => void;
   onDenied?: () => void;
   onMeetingEnded?: () => void;
+  onParticipantsUpdated?: () => void;
 }
 
 export function useMeetSocket({
@@ -16,11 +17,17 @@ export function useMeetSocket({
   onAdmitted,
   onDenied,
   onMeetingEnded,
+  onParticipantsUpdated,
 }: UseMeetSocketOptions) {
   const addWaitingParticipant = useMeetStore((state) => state.addWaitingParticipant);
   const removeWaitingParticipant = useMeetStore((state) => state.removeWaitingParticipant);
   const setWaitingState = useMeetStore((state) => state.setWaitingState);
   const addMessage = useMeetStore((state) => state.addMessage);
+
+  const onParticipantsUpdatedRef = useRef(onParticipantsUpdated);
+  useEffect(() => {
+    onParticipantsUpdatedRef.current = onParticipantsUpdated;
+  }, [onParticipantsUpdated]);
 
   useEffect(() => {
     if (!meetingCode) return;
@@ -33,8 +40,12 @@ export function useMeetSocket({
 
     if (!socket) return;
 
-    // Join meeting socket room
-    socket.emit("meet:join_room", { meetingCode });
+    // Join meeting socket room (and re-join upon reconnect)
+    const joinMeetRoom = () => {
+      socket?.emit("meet:join_room", { meetingCode });
+    };
+    joinMeetRoom();
+    socket.on("connect", joinMeetRoom);
 
     const handleKnockReceived = (data: {
       meetingCode: string;
@@ -81,14 +92,22 @@ export function useMeetSocket({
       }
     };
 
+    const handleParticipantsUpdated = (data: { meetingCode: string }) => {
+      if (data.meetingCode === meetingCode) {
+        onParticipantsUpdatedRef.current?.();
+      }
+    };
+
     socket.on("meet:knock_received", handleKnockReceived);
     socket.on("meet:knock_cancelled", handleKnockCancelled);
     socket.on("meet:admitted", handleAdmitted);
     socket.on("meet:denied", handleDenied);
     socket.on("meet:chat_message", handleChatMessage);
     socket.on("meet:ended", handleEnded);
+    socket.on("meet:participants_updated", handleParticipantsUpdated);
 
     return () => {
+      socket?.off("connect", joinMeetRoom);
       socket?.emit("meet:leave_room", { meetingCode });
       socket?.off("meet:knock_received", handleKnockReceived);
       socket?.off("meet:knock_cancelled", handleKnockCancelled);
@@ -96,6 +115,7 @@ export function useMeetSocket({
       socket?.off("meet:denied", handleDenied);
       socket?.off("meet:chat_message", handleChatMessage);
       socket?.off("meet:ended", handleEnded);
+      socket?.off("meet:participants_updated", handleParticipantsUpdated);
     };
   }, [
     meetingCode,

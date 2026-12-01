@@ -3,8 +3,34 @@ import type {
   CreateMeetingRepoData,
   UpdateMeetingRepoData,
   MeetingRole,
+  MeetingStatus,
   InvitationStatus,
 } from "./meet.types.js";
+
+const MEETING_WITH_PARTICIPANTS_INCLUDE = {
+  host: {
+    select: {
+      id: true,
+      fullName: true,
+      username: true,
+      email: true,
+      profileImage: { select: { secureUrl: true } },
+    },
+  },
+  participants: {
+    include: {
+      user: {
+        select: {
+          id: true,
+          fullName: true,
+          username: true,
+          email: true,
+          profileImage: { select: { secureUrl: true } },
+        },
+      },
+    },
+  },
+} as const;
 
 export class MeetRepository {
   // Meetings CRUD
@@ -33,90 +59,21 @@ export class MeetRepository {
           },
         },
       },
-      include: {
-        host: {
-          select: {
-            id: true,
-            fullName: true,
-            username: true,
-            email: true,
-            profileImage: { select: { secureUrl: true } },
-          },
-        },
-        participants: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                fullName: true,
-                username: true,
-                email: true,
-                profileImage: { select: { secureUrl: true } },
-              },
-            },
-          },
-        },
-      },
+      include: MEETING_WITH_PARTICIPANTS_INCLUDE,
     });
   }
 
   async findByCode(meetingCode: string) {
     return prisma.meeting.findUnique({
       where: { meetingCode },
-      include: {
-        host: {
-          select: {
-            id: true,
-            fullName: true,
-            username: true,
-            email: true,
-            profileImage: { select: { secureUrl: true } },
-          },
-        },
-        participants: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                fullName: true,
-                username: true,
-                email: true,
-                profileImage: { select: { secureUrl: true } },
-              },
-            },
-          },
-        },
-      },
+      include: MEETING_WITH_PARTICIPANTS_INCLUDE,
     });
   }
 
   async findById(id: bigint) {
     return prisma.meeting.findUnique({
       where: { id },
-      include: {
-        host: {
-          select: {
-            id: true,
-            fullName: true,
-            username: true,
-            email: true,
-            profileImage: { select: { secureUrl: true } },
-          },
-        },
-        participants: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                fullName: true,
-                username: true,
-                email: true,
-                profileImage: { select: { secureUrl: true } },
-              },
-            },
-          },
-        },
-      },
+      include: MEETING_WITH_PARTICIPANTS_INCLUDE,
     });
   }
 
@@ -136,61 +93,41 @@ export class MeetRepository {
       },
       orderBy: [{ scheduledStart: "desc" }, { createdAt: "desc" }],
       take: limit,
-      include: {
-        host: {
-          select: {
-            id: true,
-            fullName: true,
-            username: true,
-            email: true,
-            profileImage: { select: { secureUrl: true } },
-          },
-        },
-        participants: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                fullName: true,
-                username: true,
-                email: true,
-                profileImage: { select: { secureUrl: true } },
-              },
-            },
-          },
-        },
-      },
+      include: MEETING_WITH_PARTICIPANTS_INCLUDE,
     });
+  }
+
+  async listUserMeetingsPaginated(
+    userId: bigint,
+    options: { limit: number; offset: number; status?: MeetingStatus },
+  ) {
+    const where = {
+      OR: [
+        { hostId: userId },
+        { participants: { some: { userId } } },
+      ],
+      ...(options.status ? { status: options.status } : {}),
+    };
+
+    const [meetings, total] = await Promise.all([
+      prisma.meeting.findMany({
+        where,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: options.offset,
+        take: options.limit,
+        include: MEETING_WITH_PARTICIPANTS_INCLUDE,
+      }),
+      prisma.meeting.count({ where }),
+    ]);
+
+    return { meetings, total };
   }
 
   async updateMeeting(id: bigint, data: UpdateMeetingRepoData) {
     return prisma.meeting.update({
       where: { id },
       data,
-      include: {
-        host: {
-          select: {
-            id: true,
-            fullName: true,
-            username: true,
-            email: true,
-            profileImage: { select: { secureUrl: true } },
-          },
-        },
-        participants: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                fullName: true,
-                username: true,
-                email: true,
-                profileImage: { select: { secureUrl: true } },
-              },
-            },
-          },
-        },
-      },
+      include: MEETING_WITH_PARTICIPANTS_INCLUDE,
     });
   }
 

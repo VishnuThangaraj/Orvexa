@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import AppError from "../../common/errors/AppError.js";
 import { sendResponse } from "../../common/utils/response.js";
 import MeetService from "./meet.service.js";
+import type { ListMeetingHistoryQuery } from "./meet.types.js";
 
 export class MeetController {
   private meetService: MeetService;
@@ -42,6 +43,23 @@ export class MeetController {
 
       const meetings = await this.meetService.listUserMeetings(BigInt(userId));
       return sendResponse(res, 200, "Meetings retrieved successfully", meetings);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  listMyMeetingHistory = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) throw new AppError("Unauthorized", 401);
+
+      const query = req.query as unknown as ListMeetingHistoryQuery;
+      const history = await this.meetService.listUserMeetingHistory(BigInt(userId), {
+        limit: Number(query.limit) || 18,
+        offset: Number(query.offset) || 0,
+        status: query.status,
+      });
+      return sendResponse(res, 200, "Meeting history retrieved successfully", history);
     } catch (error) {
       next(error);
     }

@@ -144,7 +144,7 @@ export const ActiveMeetingRoom: React.FC<ActiveMeetingRoomProps> = ({
     : 1 + remoteFallbackPeers.length;
 
   return (
-    <div className="min-h-screen w-full bg-[#202124] text-white flex flex-col font-sans select-none overflow-hidden">
+    <div className="h-screen h-dvh w-full bg-[#202124] text-white flex flex-col font-sans select-none overflow-hidden">
       {/* Top Banner Status Indicator */}
       {connectionState === ConnectionState.Connecting && (
         <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 bg-neutral-900/90 border border-neutral-700 text-neutral-200 text-xs px-4 py-1.5 rounded-full flex items-center gap-2 shadow-xl backdrop-blur-md">
@@ -175,7 +175,7 @@ export const ActiveMeetingRoom: React.FC<ActiveMeetingRoomProps> = ({
       )}
 
       {/* Main Display: Canvas + Side Panel */}
-      <div className="flex-1 w-full flex overflow-hidden relative">
+      <div className="flex-1 min-h-0 w-full flex overflow-hidden relative">
         <MeetingRoomCanvas
           layoutMode={layoutMode}
           localParticipant={localParticipant}

@@ -14,7 +14,11 @@ import {
 import WidgetCard from "./WidgetCard";
 import type { HomeMeetData } from "../types/home.types";
 import meetApi from "@/modules/meet/api/meet.api";
-import { normalizeMeetingCode } from "@/modules/meet/utils/meet.utils";
+import {
+  normalizeMeetingCode,
+  openMeetingInNewTab,
+  launchNewMeetingInTab,
+} from "@/modules/meet/utils/meet.utils";
 import { cn } from "@/lib/utils";
 
 interface MeetWidgetProps {
@@ -45,10 +49,13 @@ export const MeetWidget: React.FC<MeetWidgetProps> = ({
     try {
       setIsCreatingInstant(true);
       setShowNewMenu(false);
-      const meeting = await meetApi.createMeeting({
-        title: "Instant Meeting",
-      });
-      navigate(`/meet/${meeting.meetingCode}`);
+      await launchNewMeetingInTab(
+        () =>
+          meetApi.createMeeting({
+            title: "Instant Meeting",
+          }),
+        (path) => navigate(path),
+      );
     } catch (err) {
       console.error("Failed to start instant meeting:", err);
       navigate("/meet");
@@ -68,7 +75,9 @@ export const MeetWidget: React.FC<MeetWidgetProps> = ({
     }
 
     setIsJoining(true);
-    navigate(`/meet/${normalized}`);
+    openMeetingInNewTab(normalized, (path) => navigate(path));
+    setCodeOrUrl("");
+    setIsJoining(false);
   };
 
   const formatMeetingTime = (isoString: string) => {
@@ -228,7 +237,9 @@ export const MeetWidget: React.FC<MeetWidgetProps> = ({
                   </div>
                   <button
                     type="button"
-                    onClick={() => navigate(`/meet/${active.code}`)}
+                    onClick={() =>
+                      openMeetingInNewTab(active.code, (path) => navigate(path))
+                    }
                     className="shrink-0 px-4 py-2 text-xs font-bold rounded-full bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs hover:shadow-sm transition-all active:scale-95 cursor-pointer"
                   >
                     Join now
@@ -262,7 +273,9 @@ export const MeetWidget: React.FC<MeetWidgetProps> = ({
                   </div>
                   <button
                     type="button"
-                    onClick={() => navigate(`/meet/${meeting.code}`)}
+                    onClick={() =>
+                      openMeetingInNewTab(meeting.code, (path) => navigate(path))
+                    }
                     className="shrink-0 text-xs font-semibold px-3 py-1.5 rounded-full text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/80 transition-colors cursor-pointer"
                   >
                     Join

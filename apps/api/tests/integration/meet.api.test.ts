@@ -98,6 +98,16 @@ test("Meet REST API & LiveKit Token Issuance Integration Tests", async (t) => {
     assert.equal(json.success, true);
     assert.equal(json.data.meetingCode, createdCode);
     assert.equal(json.data.host.id, String(adminUser.id));
+    const hostParticipant = json.data.participants.find(
+      (p: any) => p.userId === String(adminUser.id),
+    );
+    assert.ok(hostParticipant, "Host participant row should exist");
+    assert.equal(
+      hostParticipant.joinedAt,
+      null,
+      "Host joinedAt must remain null until joining the call",
+    );
+    assert.equal(hostParticipant.leftAt, null);
   });
 
   await t.test("3. GET /api/meet - List user meetings", async () => {
@@ -134,6 +144,17 @@ test("Meet REST API & LiveKit Token Issuance Integration Tests", async (t) => {
     assert.equal(json.data.meetingCode, createdCode);
     assert.equal(json.data.role, "HOST");
     assert.equal(json.data.participantId, String(adminUser.id));
+
+    const resAfterJoin = await fetch(`${baseUrl}/${createdCode}`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(resAfterJoin.status, 200);
+    const afterJoinJson = await resAfterJoin.json();
+    const hostAfterJoin = afterJoinJson.data.participants.find(
+      (p: any) => p.userId === String(adminUser.id),
+    );
+    assert.ok(hostAfterJoin.joinedAt, "Host joinedAt must be populated after fetching token");
+    assert.equal(hostAfterJoin.leftAt, null);
   });
 
   await t.test("5. Waiting room enforcement: Non-admitted participant rejected until admitted", async () => {
@@ -186,6 +207,18 @@ test("Meet REST API & LiveKit Token Issuance Integration Tests", async (t) => {
     });
 
     assert.equal(resAdmit.status, 200);
+
+    // Admitted member still has joinedAt === null before fetching token / joining call
+    const resBeforeMemberToken = await fetch(`${baseUrl}/${createdCode}`, {
+      headers: { Authorization: `Bearer ${memberToken}` },
+    });
+    assert.equal(resBeforeMemberToken.status, 200);
+    const beforeMemberJson = await resBeforeMemberToken.json();
+    const memberBeforeToken = beforeMemberJson.data.participants.find(
+      (p: any) => p.userId === String(memberUser.id),
+    );
+    assert.equal(memberBeforeToken.invitationStatus, "ACCEPTED");
+    assert.equal(memberBeforeToken.joinedAt, null);
 
     // Member tries to get token again -> 200 OK
     const resAccepted = await fetch(`${baseUrl}/${createdCode}/token`, {
@@ -284,6 +317,17 @@ test("Meet REST API & LiveKit Token Issuance Integration Tests", async (t) => {
     const pollJson3 = await resPoll3.json();
     assert.ok(pollJson3.data.signals.some((s: any) => s.kind === "leave" && s.fromUserId === String(memberUser.id)));
     assert.ok(!pollJson3.data.activeParticipants.some((p: any) => p.userId === String(memberUser.id)));
+
+    // Meeting details also reflect member's leftAt timestamp
+    const resAfterLeave = await fetch(`${baseUrl}/${createdCode}`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(resAfterLeave.status, 200);
+    const afterLeaveJson = await resAfterLeave.json();
+    const memberAfterLeave = afterLeaveJson.data.participants.find(
+      (p: any) => p.userId === String(memberUser.id),
+    );
+    assert.ok(memberAfterLeave.leftAt, "Member leftAt must be populated after leaving");
   });
 
   await t.test("7. Host controls & End meeting for everyone", async () => {
@@ -334,5 +378,56 @@ test("Meet REST API & LiveKit Token Issuance Integration Tests", async (t) => {
       },
     });
     assert.equal(resTokenAfterEnd.status, 410);
+  });
+
+  await t.test("8. GET /api/meet/history - Paginated previous meetings & status filter", async () => {
+    // Unauthenticated request -> 401
+    const resUnauth = await fetch(`${baseUrl}/history`);
+    assert.equal(resUnauth.status, 401);
+
+    // Create a second meeting so at least 2 meetings exist for adminUser
+    const resSecond = await fetch(`${baseUrl}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({
+        title: "Second History Test Meeting",
+      }),
+    });
+    assert.equal(resSecond.status, 201);
+    const secondJson = await resSecond.json();
+    cleanupMeetingIds.push(BigInt(secondJson.data.id));
+
+    // Fetch first page with limit=1
+    const resPage1 = await fetch(`${baseUrl}/history?limit=1&offset=0`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(resPage1.status, 200);
+    const page1 = await resPage1.json();
+    assert.equal(page1.success, true);
+    assert.equal(page1.data.meetings.length, 1);
+    assert.equal(page1.data.limit, 1);
+    assert.equal(page1.data.offset, 0);
+    assert.ok(page1.data.total >= 2);
+    assert.equal(page1.data.hasMore, true);
+
+    // Filter by ENDED includes the meeting ended in step 7
+    const resEnded = await fetch(`${baseUrl}/history?limit=20&offset=0&status=ENDED`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(resEnded.status, 200);
+    const endedJson = await resEnded.json();
+    assert.ok(
+      endedJson.data.meetings.some((m: any) => m.meetingCode === createdCode && m.status === "ENDED"),
+      "Ended meeting must be returned in /api/meet/history",
+    );
+
+    // Invalid limit > 50 -> 400
+    const resInvalid = await fetch(`${baseUrl}/history?limit=100`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(resInvalid.status, 400);
   });
 });

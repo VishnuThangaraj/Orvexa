@@ -8,7 +8,9 @@ import {
   ConnectionState,
   DisconnectReason,
 } from "livekit-client";
+import { API_BASE_URL } from "@/common/service/api";
 import { useAuthStore } from "@/modules/auth/store/auth.store";
+import meetApi from "../api/meet.api";
 import { useMeetStore } from "../store/meet.store";
 import { useWebRtcMesh } from "./useWebRtcMesh";
 import type { FallbackParticipantTileData } from "../types/meet.types";
@@ -115,6 +117,9 @@ export function useMeetingRoom(options: UseMeetingRoomOptions = {}): UseMeetingR
   const onMeetingEndedRef = useRef(options.onMeetingEnded);
   const isMicEnabledRef = useRef(isMicEnabled);
   const isCameraEnabledRef = useRef(isCameraEnabled);
+  const hasLeftRef = useRef(false);
+  const isMountedRef = useRef(false);
+  const leaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     onDisconnectedRef.current = options.onDisconnected;
@@ -136,6 +141,60 @@ export function useMeetingRoom(options: UseMeetingRoomOptions = {}): UseMeetingR
   const resolvedUrl = useMemo(() => resolveLiveKitUrl(rawUrl), [rawUrl]);
   const isFallbackMode =
     configuredMode === "webrtc" || !resolvedUrl || fallbackToWebRtc;
+
+  const notifyServerLeave = useCallback(
+    (useKeepalive = false) => {
+      if (!effectiveMeetingCode || hasLeftRef.current) return;
+      hasLeftRef.current = true;
+
+      if (useKeepalive && typeof fetch === "function") {
+        const authToken = useAuthStore.getState().accessToken;
+        void fetch(`${API_BASE_URL}/meet/${effectiveMeetingCode}/leave`, {
+          method: "POST",
+          keepalive: true,
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+          },
+        }).catch(() => {});
+        return;
+      }
+
+      void meetApi.leaveMeeting(effectiveMeetingCode).catch(() => {});
+    },
+    [effectiveMeetingCode],
+  );
+
+  // Ensure tab close / navigation away reliably records participant leave
+  useEffect(() => {
+    if (!effectiveMeetingCode || (!token && !isFallbackMode)) return;
+
+    isMountedRef.current = true;
+    hasLeftRef.current = false;
+    if (leaveTimerRef.current) {
+      clearTimeout(leaveTimerRef.current);
+      leaveTimerRef.current = null;
+    }
+
+    const handlePageHide = () => {
+      notifyServerLeave(true);
+    };
+
+    window.addEventListener("pagehide", handlePageHide);
+
+    return () => {
+      isMountedRef.current = false;
+      window.removeEventListener("pagehide", handlePageHide);
+      if (!hasLeftRef.current) {
+        leaveTimerRef.current = setTimeout(() => {
+          if (!isMountedRef.current && !hasLeftRef.current) {
+            notifyServerLeave(false);
+          }
+        }, 150);
+      }
+    };
+  }, [effectiveMeetingCode, token, isFallbackMode, notifyServerLeave]);
 
   const {
     localFallbackTile,
@@ -561,7 +620,8 @@ export function useMeetingRoom(options: UseMeetingRoomOptions = {}): UseMeetingR
     if (isFallbackMode) {
       leaveWebRtc();
     }
-  }, [isFallbackMode, leaveWebRtc]);
+    notifyServerLeave(false);
+  }, [isFallbackMode, leaveWebRtc, notifyServerLeave]);
 
   return {
     room,

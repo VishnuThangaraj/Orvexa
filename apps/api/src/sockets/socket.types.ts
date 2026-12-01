@@ -126,6 +126,7 @@ export interface ServerToClientEvents {
     settings: any;
   }) => void;
   "meet:ended": (data: { meetingCode: string }) => void;
+  "meet:participants_updated": (data: { meetingCode: string }) => void;
   "meet:signal": (data: {
     id: string;
     fromUserId: string;

@@ -181,3 +181,17 @@ export interface LiveKitTokenResponse {
   participantName: string;
   role: MeetingRole;
 }
+
+export interface ListMeetingHistoryQuery {
+  limit: number;
+  offset: number;
+  status?: MeetingStatus;
+}
+
+export interface MeetingHistoryResponse {
+  meetings: MeetingResponse[];
+  total: number;
+  limit: number;
+  offset: number;
+  hasMore: boolean;
+}

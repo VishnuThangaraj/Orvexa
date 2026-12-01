@@ -10,6 +10,7 @@ import {
   participantActionSchema,
   knockMeetingSchema,
   postSignalSchema,
+  listMeetingHistoryQuerySchema,
 } from "./meet.validation.js";
 
 const router: Router = Router();
@@ -30,6 +31,13 @@ router.get(
   "/",
   authenticate,
   meetController.listMyMeetings,
+);
+
+router.get(
+  "/history",
+  authenticate,
+  validate(listMeetingHistoryQuerySchema, "query"),
+  meetController.listMyMeetingHistory,
 );
 
 router.get(

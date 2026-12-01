@@ -6,6 +6,7 @@ import type {
   LiveKitTokenData,
   CreateMeetingInput,
   UpdateMeetingSettingsInput,
+  MeetingHistoryQuery,
 } from "../types/meet.types";
 
 interface MeetState {
@@ -13,6 +14,11 @@ interface MeetState {
   isLoading: boolean;
   error: string | null;
   userMeetings: Meeting[];
+  meetingHistory: Meeting[];
+  historyTotal: number;
+  historyHasMore: boolean;
+  isLoadingHistory: boolean;
+  historyError: string | null;
   liveKitData: LiveKitTokenData | null;
   messages: MeetingMessage[];
   waitingState: "idle" | "knocking" | "admitted" | "denied";
@@ -36,7 +42,9 @@ interface MeetState {
   // Actions
   createMeeting: (input: CreateMeetingInput) => Promise<Meeting>;
   fetchMeetingByCode: (code: string) => Promise<Meeting>;
+  refreshMeetingByCode: (code: string) => Promise<void>;
   fetchUserMeetings: () => Promise<void>;
+  fetchMeetingHistory: (options?: MeetingHistoryQuery & { append?: boolean }) => Promise<void>;
   fetchLiveKitToken: (code: string) => Promise<LiveKitTokenData>;
   updateSettings: (code: string, data: UpdateMeetingSettingsInput) => Promise<void>;
   admitParticipant: (code: string, userId: string) => Promise<void>;
@@ -89,6 +97,11 @@ export const useMeetStore = create<MeetState>((set, get) => ({
   isLoading: false,
   error: null,
   userMeetings: [],
+  meetingHistory: [],
+  historyTotal: 0,
+  historyHasMore: false,
+  isLoadingHistory: false,
+  historyError: null,
   liveKitData: null,
   messages: [],
   waitingState: "idle",
@@ -129,12 +142,57 @@ export const useMeetStore = create<MeetState>((set, get) => ({
     }
   },
 
+  refreshMeetingByCode: async (code) => {
+    try {
+      const meeting = await meetApi.getMeetingByCode(code);
+      set((state) =>
+        state.currentMeeting && state.currentMeeting.meetingCode !== meeting.meetingCode
+          ? state
+          : { currentMeeting: meeting },
+      );
+    } catch {
+      // Ignore transient background refresh errors
+    }
+  },
+
   fetchUserMeetings: async () => {
     try {
       const userMeetings = await meetApi.listMyMeetings();
       set({ userMeetings });
     } catch (err) {
       console.error("Failed to load user meetings:", err);
+    }
+  },
+
+  fetchMeetingHistory: async (options = {}) => {
+    const { append = false, limit = 18, offset = 0, status } = options;
+    set({ isLoadingHistory: true, historyError: null });
+    try {
+      const res = await meetApi.listMeetingHistory({ limit, offset, status });
+      set((state) => {
+        if (!append) {
+          return {
+            meetingHistory: res.meetings,
+            historyTotal: res.total,
+            historyHasMore: res.hasMore,
+            isLoadingHistory: false,
+          };
+        }
+        const seen = new Set(state.meetingHistory.map((m) => m.id));
+        const merged = [
+          ...state.meetingHistory,
+          ...res.meetings.filter((m) => !seen.has(m.id)),
+        ];
+        return {
+          meetingHistory: merged,
+          historyTotal: res.total,
+          historyHasMore: res.hasMore,
+          isLoadingHistory: false,
+        };
+      });
+    } catch (err) {
+      const msg = extractErrorMessage(err, "Failed to load previous meetings");
+      set({ historyError: msg, isLoadingHistory: false });
     }
   },
 
