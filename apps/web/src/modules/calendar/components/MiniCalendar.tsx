@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCalendarStore } from "../store/calendar.store";
 import { getMiniMonthGrid, isSameDay } from "../utils/date.utils";
+import { cn } from "@/lib/utils";
 
 const DAYS_OF_WEEK = ["S", "M", "T", "W", "T", "F", "S"];
 const MONTH_NAMES = [
@@ -19,56 +20,79 @@ const MONTH_NAMES = [
   "December",
 ];
 
-export const MiniCalendar: React.FC = () => {
-  const { selectedDate, setSelectedDate } = useCalendarStore();
+export interface MiniCalendarProps {
+  onDateSelect?: () => void;
+}
 
-  // Mini calendar can navigate months independently
-  const [currentYear, setCurrentYear] = useState<number>(selectedDate.getFullYear());
-  const [currentMonth, setCurrentMonth] = useState<number>(selectedDate.getMonth());
+export const MiniCalendar: React.FC<MiniCalendarProps> = ({ onDateSelect }) => {
+  const { selectedDate, setSelectedDate, setActiveTopTab } = useCalendarStore();
+
+  const selectedTime = selectedDate.getTime();
+  const [viewState, setViewState] = useState<{
+    year: number;
+    month: number;
+    anchorTime: number;
+  }>(() => ({
+    year: selectedDate.getFullYear(),
+    month: selectedDate.getMonth(),
+    anchorTime: selectedTime,
+  }));
+
+  // Sync displayed month/year when selectedDate changes externally (Today / toolbar arrows)
+  if (viewState.anchorTime !== selectedTime) {
+    setViewState({
+      year: selectedDate.getFullYear(),
+      month: selectedDate.getMonth(),
+      anchorTime: selectedTime,
+    });
+  }
+
+  const currentYear = viewState.year;
+  const currentMonth = viewState.month;
 
   const handlePrevMonth = () => {
-    if (currentMonth === 0) {
-      setCurrentMonth(11);
-      setCurrentYear((y) => y - 1);
-    } else {
-      setCurrentMonth((m) => m - 1);
-    }
+    setViewState((prev) =>
+      prev.month === 0
+        ? { ...prev, month: 11, year: prev.year - 1 }
+        : { ...prev, month: prev.month - 1 },
+    );
   };
 
   const handleNextMonth = () => {
-    if (currentMonth === 11) {
-      setCurrentMonth(0);
-      setCurrentYear((y) => y + 1);
-    } else {
-      setCurrentMonth((m) => m + 1);
-    }
+    setViewState((prev) =>
+      prev.month === 11
+        ? { ...prev, month: 0, year: prev.year + 1 }
+        : { ...prev, month: prev.month + 1 },
+    );
   };
 
   const grid = getMiniMonthGrid(currentYear, currentMonth);
 
   return (
-    <div className="w-full px-2 py-1 select-none">
+    <div className="w-full px-1 py-1 select-none">
       {/* Month & Year header with navigation arrows */}
-      <div className="flex items-center justify-between py-1 px-1">
-        <span className="text-sm font-medium text-slate-800 dark:text-slate-200">
+      <div className="flex items-center justify-between py-1 px-1.5">
+        <span className="text-[13.5px] font-medium text-[#1f1f1f] dark:text-[#e3e3e3]">
           {MONTH_NAMES[currentMonth]} {currentYear}
         </span>
         <div className="flex items-center gap-0.5">
           <button
             type="button"
             onClick={handlePrevMonth}
-            className="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 cursor-pointer"
+            className="p-1.5 rounded-full text-[#444746] dark:text-[#c4c7c5] hover:text-[#1f1f1f] dark:hover:text-white hover:bg-[#e1e5ea]/75 dark:hover:bg-[#282a2c] transition-colors cursor-pointer"
             title="Previous month"
+            aria-label="Previous month"
           >
-            <ChevronLeft size={16} />
+            <ChevronLeft size={15} />
           </button>
           <button
             type="button"
             onClick={handleNextMonth}
-            className="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 cursor-pointer"
+            className="p-1.5 rounded-full text-[#444746] dark:text-[#c4c7c5] hover:text-[#1f1f1f] dark:hover:text-white hover:bg-[#e1e5ea]/75 dark:hover:bg-[#282a2c] transition-colors cursor-pointer"
             title="Next month"
+            aria-label="Next month"
           >
-            <ChevronRight size={16} />
+            <ChevronRight size={15} />
           </button>
         </div>
       </div>
@@ -78,7 +102,7 @@ export const MiniCalendar: React.FC = () => {
         {DAYS_OF_WEEK.map((day, idx) => (
           <span
             key={`${day}-${idx}`}
-            className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 py-1"
+            className="text-[11px] font-medium text-[#5e5e5e] dark:text-[#9aa0a6] py-1"
           >
             {day}
           </span>
@@ -86,31 +110,33 @@ export const MiniCalendar: React.FC = () => {
       </div>
 
       {/* Days grid */}
-      <div className="grid grid-cols-7 gap-y-1 text-center">
+      <div className="grid grid-cols-7 gap-y-0.5 text-center">
         {grid.map((cell, idx) => {
           const isSelected = isSameDay(cell.date, selectedDate);
           const isTodayDate = cell.isToday;
-
-          let cellClass = "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800";
-          if (!cell.isCurrentMonth) {
-            cellClass = "text-slate-400 dark:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800";
-          }
 
           return (
             <button
               key={`${cell.date.toISOString()}-${idx}`}
               type="button"
-              onClick={() => setSelectedDate(cell.date)}
+              onClick={() => {
+                setActiveTopTab("calendar");
+                setSelectedDate(cell.date);
+                onDateSelect?.();
+              }}
               className="w-full aspect-square flex items-center justify-center p-0.5 cursor-pointer focus:outline-none"
             >
               <div
-                className={`w-7 h-7 flex items-center justify-center text-xs rounded-full transition-colors ${
+                className={cn(
+                  "w-7 h-7 flex items-center justify-center text-xs rounded-full transition-colors",
                   isTodayDate
-                    ? "bg-blue-600 text-white font-bold"
+                    ? "bg-[#0b57d0] dark:bg-[#a8c7fa] text-white dark:text-[#041e49] font-semibold shadow-2xs"
                     : isSelected
-                    ? "bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 font-semibold"
-                    : cellClass
-                }`}
+                      ? "bg-[#d3e3fd] dark:bg-[#004a77] text-[#001d35] dark:text-[#c2e7ff] font-semibold"
+                      : cell.isCurrentMonth
+                        ? "text-[#1f1f1f] dark:text-[#e3e3e3] hover:bg-[#e1e5ea]/75 dark:hover:bg-[#282a2c]"
+                        : "text-[#747775] dark:text-[#747775] hover:bg-[#e1e5ea]/60 dark:hover:bg-[#282a2c]",
+                )}
               >
                 {cell.dayNumber}
               </div>

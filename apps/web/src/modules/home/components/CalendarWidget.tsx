@@ -15,6 +15,7 @@ import {
 import WidgetCard from "./WidgetCard";
 import type { HomeCalendarData } from "../types/home.types";
 import { getMiniMonthGrid } from "@/modules/calendar/utils/date.utils";
+import { openMeetingInNewTab } from "@/modules/meet/utils/meet.utils";
 import { cn } from "@/lib/utils";
 
 interface CalendarWidgetProps {
@@ -197,7 +198,9 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({
             {nextUp.meetUrl ? (
               <button
                 type="button"
-                onClick={() => navigate(nextUp.meetUrl!)}
+                onClick={() =>
+                  openMeetingInNewTab(nextUp.meetUrl!, (path) => navigate(path))
+                }
                 className="flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold text-white bg-[#1a73e8] hover:bg-[#1557b0] transition-all shadow-xs hover:shadow-sm cursor-pointer shrink-0 active:scale-95"
               >
                 <Video size={14} />
@@ -258,7 +261,7 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        navigate(evt.meetUrl!);
+                        openMeetingInNewTab(evt.meetUrl!, (path) => navigate(path));
                       }}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold text-blue-700 bg-blue-50 dark:bg-blue-950/60 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/80 transition-colors shrink-0"
                     >

@@ -16,6 +16,7 @@ import {
 import { useCalendarStore } from "../store/calendar.store";
 import { meetApi } from "@/modules/meet/api/meet.api";
 import { DrivePickerModal, type DriveFileItem } from "@/modules/drive";
+import { cn } from "@/lib/utils";
 
 const COLOR_PALETTE = [
   { name: "Peacock", value: "#039be5" },
@@ -31,7 +32,9 @@ const COLOR_PALETTE = [
 ];
 
 export const CreateEventModal: React.FC = () => {
-  const isCreateModalOpen = useCalendarStore((state) => state.isCreateModalOpen);
+  const isCreateModalOpen = useCalendarStore(
+    (state) => state.isCreateModalOpen,
+  );
   if (!isCreateModalOpen) return null;
   return <CreateEventModalContent />;
 };
@@ -117,7 +120,9 @@ const CreateEventModalContent: React.FC = () => {
   });
   const [isCreatingMeet, setIsCreatingMeet] = useState(false);
   const [meetCopied, setMeetCopied] = useState(false);
-  const [selectedDriveFiles, setSelectedDriveFiles] = useState<DriveFileItem[]>([]);
+  const [selectedDriveFiles, setSelectedDriveFiles] = useState<DriveFileItem[]>(
+    [],
+  );
   const [isDrivePickerOpen, setIsDrivePickerOpen] = useState(false);
 
   const handleDrivePickerSelect = (files: DriveFileItem[]) => {
@@ -191,7 +196,8 @@ const CreateEventModalContent: React.FC = () => {
         recurrenceRule: recurrenceRule || null,
         meetingId: meetingId || undefined,
         reminders: reminders.map((m) => ({ minutesBefore: m })),
-        attachments: attachmentsPayload.length > 0 ? attachmentsPayload : undefined,
+        attachments:
+          attachmentsPayload.length > 0 ? attachmentsPayload : undefined,
       });
 
       closeCreateModal();
@@ -202,31 +208,41 @@ const CreateEventModalContent: React.FC = () => {
     }
   };
 
+  const fieldClass =
+    "px-3 py-1.5 rounded-xl border border-[#dadce0] dark:border-[#3c4043] bg-[#f8fafd] dark:bg-[#282a2c] text-[#1f1f1f] dark:text-[#e3e3e3] placeholder-[#5e5e5e] dark:placeholder-[#9aa0a6] text-sm focus:outline-none focus:border-[#0b57d0] dark:focus:border-[#a8c7fa] transition-colors";
+
   return (
     <div
-      className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4 backdrop-blur-2xs select-none"
+      className="fixed inset-0 bg-black/45 z-50 flex items-center justify-center p-4 backdrop-blur-[1px] select-none"
       onClick={closeCreateModal}
     >
       <div
-        className="w-full max-w-lg bg-white dark:bg-slate-800 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Create Event"
+        className="w-full max-w-lg bg-white dark:bg-[#1e1f20] rounded-[28px] shadow-2xl border border-[#e1e3e1] dark:border-[#303134] overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Top Bar */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-700/80">
-          <span className="text-sm font-semibold text-slate-500 uppercase tracking-wider">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#eceef2] dark:border-[#303134]">
+          <span className="text-xs font-semibold text-[#5e5e5e] dark:text-[#9aa0a6] uppercase tracking-wider">
             Create Event
           </span>
           <button
             type="button"
             onClick={closeCreateModal}
-            className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 cursor-pointer transition-colors"
+            aria-label="Close modal"
+            className="p-1.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-[#444746] dark:text-[#c4c7c5] cursor-pointer transition-colors"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Modal Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+        <form
+          onSubmit={handleSubmit}
+          className="p-6 space-y-5 max-h-[75vh] overflow-y-auto"
+        >
           {/* Title Input */}
           <input
             type="text"
@@ -234,13 +250,16 @@ const CreateEventModalContent: React.FC = () => {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             autoFocus
-            className="w-full text-2xl font-normal text-slate-900 dark:text-slate-100 placeholder-slate-400 bg-transparent border-b border-slate-200 dark:border-slate-700 pb-2 focus:outline-none focus:border-blue-600 transition-colors"
+            className="w-full text-2xl font-normal text-[#1f1f1f] dark:text-[#e3e3e3] placeholder-[#5e5e5e] dark:placeholder-[#9aa0a6] bg-transparent border-b border-[#dadce0] dark:border-[#3c4043] pb-2 focus:outline-none focus:border-[#0b57d0] dark:focus:border-[#a8c7fa] transition-colors"
           />
 
           {/* Date, Time & All Day */}
           <div className="space-y-3">
-            <div className="flex items-center gap-3 text-slate-600 dark:text-slate-300">
-              <Clock size={18} className="text-slate-400 shrink-0" />
+            <div className="flex items-center gap-3 text-[#444746] dark:text-[#c4c7c5]">
+              <Clock
+                size={18}
+                className="text-[#5e5e5e] dark:text-[#9aa0a6] shrink-0"
+              />
               <div className="flex flex-wrap items-center gap-2 text-sm flex-1">
                 <input
                   type="date"
@@ -249,7 +268,7 @@ const CreateEventModalContent: React.FC = () => {
                     setStartDate(e.target.value);
                     if (endDate < e.target.value) setEndDate(e.target.value);
                   }}
-                  className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent text-slate-800 dark:text-slate-200 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  className={fieldClass}
                 />
 
                 {!isAllDay && (
@@ -257,18 +276,18 @@ const CreateEventModalContent: React.FC = () => {
                     type="time"
                     value={startTime}
                     onChange={(e) => setStartTime(e.target.value)}
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent text-slate-800 dark:text-slate-200 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                    className={fieldClass}
                   />
                 )}
 
-                <span className="text-slate-400">–</span>
+                <span className="text-[#5e5e5e] dark:text-[#9aa0a6]">–</span>
 
                 {!isAllDay && (
                   <input
                     type="time"
                     value={endTime}
                     onChange={(e) => setEndTime(e.target.value)}
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent text-slate-800 dark:text-slate-200 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                    className={fieldClass}
                   />
                 )}
 
@@ -276,19 +295,19 @@ const CreateEventModalContent: React.FC = () => {
                   type="date"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent text-slate-800 dark:text-slate-200 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  className={fieldClass}
                 />
               </div>
             </div>
 
             {/* All Day Checkbox */}
             <div className="pl-7">
-              <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-600 dark:text-slate-400 select-none">
+              <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-[#444746] dark:text-[#c4c7c5] select-none">
                 <input
                   type="checkbox"
                   checked={isAllDay}
                   onChange={(e) => setIsAllDay(e.target.checked)}
-                  className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500"
+                  className="w-4 h-4 rounded accent-[#0b57d0] dark:accent-[#a8c7fa] cursor-pointer"
                 />
                 <span>All day</span>
               </label>
@@ -296,12 +315,15 @@ const CreateEventModalContent: React.FC = () => {
           </div>
 
           {/* Recurrence Selector */}
-          <div className="flex items-center gap-3 text-slate-600 dark:text-slate-300">
-            <Repeat size={18} className="text-slate-400 shrink-0" />
+          <div className="flex items-center gap-3 text-[#444746] dark:text-[#c4c7c5]">
+            <Repeat
+              size={18}
+              className="text-[#5e5e5e] dark:text-[#9aa0a6] shrink-0"
+            />
             <select
               value={recurrenceRule}
               onChange={(e) => setRecurrenceRule(e.target.value)}
-              className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
+              className={cn(fieldClass, "flex-1 cursor-pointer")}
             >
               <option value="">Does not repeat</option>
               <option value="FREQ=DAILY;INTERVAL=1">Daily</option>
@@ -316,13 +338,16 @@ const CreateEventModalContent: React.FC = () => {
 
           {/* Orvexa Meet Video Conferencing */}
           {!meetingCode ? (
-            <div className="flex items-center gap-3 text-slate-600 dark:text-slate-300">
-              <Video size={18} className="text-slate-400 shrink-0" />
+            <div className="flex items-center gap-3 text-[#444746] dark:text-[#c4c7c5]">
+              <Video
+                size={18}
+                className="text-[#5e5e5e] dark:text-[#9aa0a6] shrink-0"
+              />
               <button
                 type="button"
                 onClick={handleAddMeet}
                 disabled={isCreatingMeet}
-                className="px-4 py-2 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 rounded-full text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer border border-blue-200 dark:border-blue-800 disabled:opacity-60"
+                className="px-4 py-2 bg-[#edf2fc] hover:bg-[#d3e3fd] dark:bg-[#004a77]/40 dark:hover:bg-[#004a77]/60 text-[#0b57d0] dark:text-[#c2e7ff] rounded-full text-xs font-medium flex items-center gap-2 transition-colors cursor-pointer border border-[#d3e3fd] dark:border-[#004a77] disabled:opacity-60"
               >
                 <Video size={15} />
                 <span>
@@ -333,18 +358,21 @@ const CreateEventModalContent: React.FC = () => {
               </button>
             </div>
           ) : (
-            <div className="flex items-center gap-3 text-slate-600 dark:text-slate-300">
-              <Video size={18} className="text-blue-600 dark:text-blue-400 shrink-0" />
-              <div className="flex-1 flex items-center justify-between px-3.5 py-2.5 bg-blue-50/70 dark:bg-blue-950/30 rounded-xl border border-blue-200 dark:border-blue-900/60">
+            <div className="flex items-center gap-3 text-[#444746] dark:text-[#c4c7c5]">
+              <Video
+                size={18}
+                className="text-[#0b57d0] dark:text-[#a8c7fa] shrink-0"
+              />
+              <div className="flex-1 flex items-center justify-between px-3.5 py-2.5 bg-[#f2f6fc] dark:bg-[#004a77]/25 rounded-2xl border border-[#d3e3fd] dark:border-[#004a77]/60">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-xl bg-[#0b57d0] dark:bg-[#a8c7fa] text-white dark:text-[#041e49] flex items-center justify-center shrink-0">
                     <Video size={16} />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold text-blue-950 dark:text-blue-100 flex items-center gap-2">
+                    <div className="text-xs font-medium text-[#1f1f1f] dark:text-[#e3e3e3] flex items-center gap-2">
                       <span>Join with Orvexa Meet</span>
                     </div>
-                    <p className="text-[11px] font-mono text-blue-700 dark:text-blue-300 truncate">
+                    <p className="text-[11px] font-mono text-[#0b57d0] dark:text-[#a8c7fa] truncate">
                       {window.location.origin}/meet/{meetingCode}
                     </p>
                   </div>
@@ -360,10 +388,11 @@ const CreateEventModalContent: React.FC = () => {
                       setTimeout(() => setMeetCopied(false), 2000);
                     }}
                     title="Copy meeting link"
-                    className="p-1.5 rounded-full hover:bg-blue-200/60 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 transition-colors cursor-pointer"
+                    aria-label="Copy meeting link"
+                    className="p-1.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-[#0b57d0] dark:text-[#a8c7fa] transition-colors cursor-pointer"
                   >
                     {meetCopied ? (
-                      <Check size={14} className="text-emerald-600" />
+                      <Check size={14} className="text-[#137333] dark:text-[#81c995]" />
                     ) : (
                       <Copy size={14} />
                     )}
@@ -372,7 +401,8 @@ const CreateEventModalContent: React.FC = () => {
                     type="button"
                     onClick={handleRemoveMeet}
                     title="Remove Orvexa Meet"
-                    className="p-1.5 rounded-full hover:bg-blue-200/60 dark:hover:bg-blue-900/60 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                    aria-label="Remove Orvexa Meet"
+                    className="p-1.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-[#5e5e5e] hover:text-[#1f1f1f] dark:text-[#9aa0a6] dark:hover:text-[#e3e3e3] transition-colors cursor-pointer"
                   >
                     <X size={14} />
                   </button>
@@ -382,42 +412,51 @@ const CreateEventModalContent: React.FC = () => {
           )}
 
           {/* Location Input */}
-          <div className="flex items-center gap-3 text-slate-600 dark:text-slate-300">
-            <MapPin size={18} className="text-slate-400 shrink-0" />
+          <div className="flex items-center gap-3 text-[#444746] dark:text-[#c4c7c5]">
+            <MapPin
+              size={18}
+              className="text-[#5e5e5e] dark:text-[#9aa0a6] shrink-0"
+            />
             <input
               type="text"
               placeholder="Add location"
               value={location}
               onChange={(e) => setLocation(e.target.value)}
-              className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent text-slate-800 dark:text-slate-200 text-sm placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className={cn(fieldClass, "flex-1")}
             />
           </div>
 
           {/* Description Textarea */}
-          <div className="flex items-start gap-3 text-slate-600 dark:text-slate-300">
-            <AlignLeft size={18} className="text-slate-400 shrink-0 mt-2" />
+          <div className="flex items-start gap-3 text-[#444746] dark:text-[#c4c7c5]">
+            <AlignLeft
+              size={18}
+              className="text-[#5e5e5e] dark:text-[#9aa0a6] shrink-0 mt-2"
+            />
             <textarea
               placeholder="Add description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={3}
-              className="flex-1 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent text-slate-800 dark:text-slate-200 text-sm placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500 resize-none"
+              className={cn(fieldClass, "flex-1 py-2 resize-none")}
             />
           </div>
 
           {/* Drive Attachments Section */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
+            <div className="flex items-center justify-between text-[#444746] dark:text-[#c4c7c5]">
               <div className="flex items-center gap-3">
-                <Paperclip size={18} className="text-slate-400 shrink-0" />
-                <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                <Paperclip
+                  size={18}
+                  className="text-[#5e5e5e] dark:text-[#9aa0a6] shrink-0"
+                />
+                <span className="text-sm font-medium text-[#1f1f1f] dark:text-[#e3e3e3]">
                   Attachments
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setIsDrivePickerOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium text-[#1a73e8] hover:bg-blue-50 dark:hover:bg-blue-950/40 border border-blue-200 dark:border-blue-800 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-[#0b57d0] dark:text-[#a8c7fa] hover:bg-[#edf2fc] dark:hover:bg-[#004a77]/30 border border-[#dadce0] dark:border-[#3c4043] transition-colors cursor-pointer"
               >
                 <HardDrive size={14} />
                 <span>Add from Drive</span>
@@ -429,16 +468,23 @@ const CreateEventModalContent: React.FC = () => {
                 {selectedDriveFiles.map((f) => (
                   <div
                     key={f.id}
-                    className="flex items-center gap-2 px-2.5 py-1.5 bg-[#f0f4f9] dark:bg-slate-700/60 rounded-xl border border-slate-200 dark:border-slate-600 text-xs text-slate-800 dark:text-slate-200 shadow-2xs"
+                    className="flex items-center gap-2 px-2.5 py-1.5 bg-[#f2f6fc] dark:bg-[#282a2c] rounded-xl border border-[#e1e3e1] dark:border-[#3c4043] text-xs text-[#1f1f1f] dark:text-[#e3e3e3] shadow-2xs"
                   >
-                    <HardDrive size={13} className="text-[#1a73e8] shrink-0" />
-                    <span className="font-medium truncate max-w-44" title={f.name}>
+                    <HardDrive
+                      size={13}
+                      className="text-[#0b57d0] dark:text-[#a8c7fa] shrink-0"
+                    />
+                    <span
+                      className="font-medium truncate max-w-44"
+                      title={f.name}
+                    >
                       {f.name}
                     </span>
                     <button
                       type="button"
                       onClick={() => handleRemoveDriveFile(f.id)}
-                      className="text-slate-400 hover:text-rose-500 cursor-pointer ml-1"
+                      aria-label={`Remove ${f.name}`}
+                      className="text-[#5e5e5e] hover:text-[#d93025] dark:text-[#9aa0a6] dark:hover:text-[#f28b82] cursor-pointer ml-1"
                     >
                       <X size={12} />
                     </button>
@@ -449,12 +495,15 @@ const CreateEventModalContent: React.FC = () => {
           </div>
 
           {/* Target Calendar Selector */}
-          <div className="flex items-center gap-3 text-slate-600 dark:text-slate-300">
-            <CalendarIcon size={18} className="text-slate-400 shrink-0" />
+          <div className="flex items-center gap-3 text-[#444746] dark:text-[#c4c7c5]">
+            <CalendarIcon
+              size={18}
+              className="text-[#5e5e5e] dark:text-[#9aa0a6] shrink-0"
+            />
             <select
               value={selectedCalendarId}
               onChange={(e) => setSelectedCalendarId(e.target.value)}
-              className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
+              className={cn(fieldClass, "flex-1 cursor-pointer")}
             >
               {calendars
                 .filter((c) => c.systemType !== "HOLIDAYS")
@@ -467,8 +516,10 @@ const CreateEventModalContent: React.FC = () => {
           </div>
 
           {/* Color Picker Palette */}
-          <div className="pl-7 space-y-1.5">
-            <span className="text-xs font-medium text-slate-500">Event Color</span>
+          <div className="pl-7 space-y-2">
+            <span className="text-xs font-medium text-[#5e5e5e] dark:text-[#9aa0a6]">
+              Event Color
+            </span>
             <div className="flex items-center gap-2 flex-wrap">
               {COLOR_PALETTE.map((pal) => (
                 <button
@@ -476,11 +527,13 @@ const CreateEventModalContent: React.FC = () => {
                   type="button"
                   onClick={() => setColor(pal.value)}
                   style={{ backgroundColor: pal.value }}
-                  className={`w-6 h-6 rounded-full transition-transform cursor-pointer ${
+                  aria-label={`Select color ${pal.name}`}
+                  className={cn(
+                    "w-6 h-6 rounded-full transition-transform cursor-pointer",
                     color === pal.value
-                      ? "ring-2 ring-offset-2 ring-blue-500 scale-110"
-                      : "hover:scale-105"
-                  }`}
+                      ? "ring-2 ring-offset-2 ring-[#0b57d0] dark:ring-[#a8c7fa] dark:ring-offset-[#1e1f20] scale-110"
+                      : "hover:scale-105",
+                  )}
                   title={pal.name}
                 />
               ))}
@@ -488,12 +541,15 @@ const CreateEventModalContent: React.FC = () => {
           </div>
 
           {/* Reminder */}
-          <div className="flex items-center gap-3 text-slate-600 dark:text-slate-300">
-            <Bell size={18} className="text-slate-400 shrink-0" />
+          <div className="flex items-center gap-3 text-[#444746] dark:text-[#c4c7c5]">
+            <Bell
+              size={18}
+              className="text-[#5e5e5e] dark:text-[#9aa0a6] shrink-0"
+            />
             <select
               value={reminders[0] || 15}
               onChange={(e) => setReminders([parseInt(e.target.value, 10)])}
-              className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
+              className={cn(fieldClass, "flex-1 cursor-pointer")}
             >
               <option value={10}>10 minutes before</option>
               <option value={15}>15 minutes before</option>
@@ -504,18 +560,18 @@ const CreateEventModalContent: React.FC = () => {
           </div>
 
           {/* Footer Actions */}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-700/80">
+          <div className="flex items-center justify-end gap-2 pt-4 border-t border-[#eceef2] dark:border-[#303134]">
             <button
               type="button"
               onClick={closeCreateModal}
-              className="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full cursor-pointer transition-colors"
+              className="px-4 py-2 text-sm font-medium text-[#444746] dark:text-[#c4c7c5] hover:bg-black/5 dark:hover:bg-white/10 rounded-full cursor-pointer transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting || !title.trim()}
-              className="px-6 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-full cursor-pointer shadow-md transition-all"
+              className="px-6 py-2 text-sm font-medium text-white dark:text-[#041e49] bg-[#0b57d0] hover:bg-[#0842a0] dark:bg-[#a8c7fa] dark:hover:bg-[#c2e7ff] disabled:opacity-50 disabled:cursor-not-allowed rounded-full cursor-pointer shadow-xs transition-all"
             >
               {isSubmitting ? "Saving..." : "Save"}
             </button>

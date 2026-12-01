@@ -1,7 +1,8 @@
-import React, { useState } from "react";
-import { Check } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Check, X } from "lucide-react";
 import { useCalendarStore } from "../../store/calendar.store";
 import { isToday, isSameDay } from "../../utils/date.utils";
+import { cn } from "@/lib/utils";
 
 const DAY_NAMES = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 const MONTH_SHORT_NAMES = [
@@ -33,6 +34,17 @@ export const MonthView: React.FC = () => {
   } = useCalendarStore();
 
   const [overflowDate, setOverflowDate] = useState<Date | null>(null);
+
+  useEffect(() => {
+    if (!overflowDate) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOverflowDate(null);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [overflowDate]);
 
   const year = selectedDate.getFullYear();
   const month = selectedDate.getMonth();
@@ -118,19 +130,19 @@ export const MonthView: React.FC = () => {
     <div
       role="grid"
       aria-label="Month calendar view"
-      className="flex flex-col h-full w-full overflow-hidden select-none bg-white dark:bg-slate-900"
+      className="flex flex-col h-full w-full overflow-hidden select-none bg-white dark:bg-[#1e1f20]"
     >
       {/* Weekday Names Header */}
       <div
         role="row"
-        className="grid border-b border-slate-200 dark:border-slate-800 divide-x divide-slate-200 dark:border-slate-800 shrink-0 text-center py-2"
+        className="grid border-b border-[#eceef2] dark:border-[#303134] divide-x divide-[#eceef2] dark:divide-[#303134] shrink-0 text-center py-2"
         style={{ gridTemplateColumns: `repeat(${colCount}, minmax(0, 1fr))` }}
       >
         {visibleDayNames.map((dayName) => (
           <span
             key={dayName}
             role="columnheader"
-            className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tracking-wider uppercase"
+            className="text-[11px] font-medium text-[#5e5e5e] dark:text-[#9aa0a6] tracking-wider uppercase"
           >
             {dayName}
           </span>
@@ -139,198 +151,205 @@ export const MonthView: React.FC = () => {
 
       {/* Month Days Grid */}
       <div
-        className="flex-1 grid divide-x divide-y divide-slate-200 dark:divide-slate-800 overflow-y-auto"
+        className="flex-1 grid divide-x divide-y divide-[#eceef2] dark:divide-[#303134] overflow-y-auto"
         style={{
           gridTemplateColumns: `repeat(${colCount}, minmax(0, 1fr))`,
           gridAutoRows: "minmax(110px, 1fr)",
         }}
       >
-        {visibleDates.map(({ date, dayNum, isCurrentMonth, isFirstOfMonth }) => {
-          const isTodayDate = isToday(date);
+        {visibleDates.map(
+          ({ date, dayNum, isCurrentMonth, isFirstOfMonth }) => {
+            const isTodayDate = isToday(date);
 
-          // Get events matching this date
-          const dayStart = new Date(date);
-          dayStart.setHours(0, 0, 0, 0);
-          const dayEnd = new Date(date);
-          dayEnd.setHours(23, 59, 59, 999);
+            // Get events matching this date
+            const dayStart = new Date(date);
+            dayStart.setHours(0, 0, 0, 0);
+            const dayEnd = new Date(date);
+            dayEnd.setHours(23, 59, 59, 999);
 
-          const dayEvents = events.filter((e) => {
-            const start = new Date(e.startTime);
-            const end = new Date(e.endTime);
-            return start <= dayEnd && end >= dayStart;
-          });
+            const dayEvents = events.filter((e) => {
+              const start = new Date(e.startTime);
+              const end = new Date(e.endTime);
+              return start <= dayEnd && end >= dayStart;
+            });
 
-          // Get tasks due on this date (if Tasks calendar is visible)
-          const dayTasks = isTasksCalendarVisible
-            ? tasks.filter((t) => {
-                if (!t.dueDate) return false;
-                if (t.isCompleted && !settings.showCompletedTasks) return false;
-                return isSameDay(t.dueDate, date);
-              })
-            : [];
+            // Get tasks due on this date (if Tasks calendar is visible)
+            const dayTasks = isTasksCalendarVisible
+              ? tasks.filter((t) => {
+                  if (!t.dueDate) return false;
+                  if (t.isCompleted && !settings.showCompletedTasks)
+                    return false;
+                  return isSameDay(t.dueDate, date);
+                })
+              : [];
 
-          type CombinedItem =
-            | { type: "event"; data: (typeof dayEvents)[0] }
-            | { type: "task"; data: (typeof dayTasks)[0] };
+            type CombinedItem =
+              | { type: "event"; data: (typeof dayEvents)[0] }
+              | { type: "task"; data: (typeof dayTasks)[0] };
 
-          const allItems: CombinedItem[] = [
-            ...dayEvents.map((e) => ({ type: "event" as const, data: e })),
-            ...dayTasks.map((t) => ({ type: "task" as const, data: t })),
-          ];
+            const allItems: CombinedItem[] = [
+              ...dayEvents.map((e) => ({ type: "event" as const, data: e })),
+              ...dayTasks.map((t) => ({ type: "task" as const, data: t })),
+            ];
 
-          const MAX_VISIBLE = 3;
-          const visibleItems = allItems.slice(0, MAX_VISIBLE);
-          const overflowCount = allItems.length - MAX_VISIBLE;
+            const MAX_VISIBLE = 3;
+            const visibleItems = allItems.slice(0, MAX_VISIBLE);
+            const overflowCount = allItems.length - MAX_VISIBLE;
 
-          const dateLabel = isFirstOfMonth
-            ? `1 ${MONTH_SHORT_NAMES[date.getMonth()]}`
-            : `${dayNum}`;
+            const dateLabel = isFirstOfMonth
+              ? `1 ${MONTH_SHORT_NAMES[date.getMonth()]}`
+              : `${dayNum}`;
 
-          return (
-            <div
-              key={date.toISOString()}
-              role="gridcell"
-              aria-label={date.toDateString()}
-              tabIndex={0}
-              onClick={() => handleDayClick(date)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  handleDayClick(date);
-                }
-              }}
-              className={`p-1 flex flex-col justify-between hover:bg-slate-50/50 dark:hover:bg-slate-800/20 cursor-pointer transition-colors relative min-h-[100px] focus:outline-none focus:ring-1 focus:ring-blue-500/50 ${
-                !isCurrentMonth ? "bg-slate-50/30 dark:bg-slate-900/40" : ""
-              }`}
-            >
-              {/* Day Number Header */}
-              <div className="flex justify-center items-center py-0.5">
-                {isTodayDate ? (
-                  <span className="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shadow-2xs">
-                    {dayNum}
-                  </span>
-                ) : (
-                  <span
-                    className={`text-xs font-normal ${
-                      isFirstOfMonth ? "font-semibold" : ""
-                    } ${
-                      isCurrentMonth
-                        ? "text-slate-700 dark:text-slate-300"
-                        : "text-slate-400 dark:text-slate-600"
-                    }`}
-                  >
-                    {dateLabel}
-                  </span>
+            return (
+              <div
+                key={date.toISOString()}
+                role="gridcell"
+                aria-label={date.toDateString()}
+                tabIndex={0}
+                onClick={() => handleDayClick(date)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    handleDayClick(date);
+                  }
+                }}
+                className={cn(
+                  "p-1.5 flex flex-col justify-between hover:bg-[#f2f6fc]/60 dark:hover:bg-[#282a2c]/40 cursor-pointer transition-colors relative min-h-[100px] focus:outline-none focus:ring-1 focus:ring-[#0b57d0]/40 dark:focus:ring-[#a8c7fa]/40",
+                  !isCurrentMonth && "bg-[#f8fafd]/70 dark:bg-[#171819]",
                 )}
-              </div>
+              >
+                {/* Day Number Header */}
+                <div className="flex justify-center items-center py-0.5">
+                  {isTodayDate ? (
+                    <span className="w-6 h-6 rounded-full bg-[#0b57d0] dark:bg-[#a8c7fa] text-white dark:text-[#041e49] font-semibold text-xs flex items-center justify-center shadow-2xs">
+                      {dayNum}
+                    </span>
+                  ) : (
+                    <span
+                      className={cn(
+                        "text-xs",
+                        isFirstOfMonth ? "font-semibold" : "font-normal",
+                        isCurrentMonth
+                          ? "text-[#1f1f1f] dark:text-[#e3e3e3]"
+                          : "text-[#747775] dark:text-[#747775]",
+                      )}
+                    >
+                      {dateLabel}
+                    </span>
+                  )}
+                </div>
 
-              {/* Items List (Events + Tasks) */}
-              <div className="flex-1 space-y-1 mt-1 overflow-hidden">
-                {visibleItems.map((item) => {
-                  if (item.type === "event") {
-                    const event = item.data;
-                    const isHoliday =
-                      event.eventType === "HOLIDAY" ||
-                      event.calendar?.systemType === "HOLIDAYS";
-                    const bgColor = isHoliday
-                      ? "#0b8043"
-                      : event.color || "#039be5";
+                {/* Items List (Events + Tasks) */}
+                <div className="flex-1 space-y-1 mt-1 overflow-hidden">
+                  {visibleItems.map((item) => {
+                    if (item.type === "event") {
+                      const event = item.data;
+                      const isHoliday =
+                        event.eventType === "HOLIDAY" ||
+                        event.calendar?.systemType === "HOLIDAYS";
+                      const bgColor = isHoliday
+                        ? "#0b8043"
+                        : event.color || "#039be5";
 
+                      return (
+                        <button
+                          key={`event-${event.id}`}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedEvent(event);
+                          }}
+                          style={{ backgroundColor: bgColor }}
+                          className="w-full text-left px-2 py-0.5 rounded-md text-xs font-medium text-white truncate shadow-2xs hover:brightness-95 cursor-pointer block"
+                          title={event.title}
+                        >
+                          {event.title}
+                        </button>
+                      );
+                    }
+
+                    // Task Item
+                    const task = item.data;
                     return (
-                      <button
-                        key={`event-${event.id}`}
-                        type="button"
+                      <div
+                        key={`task-${task.id}`}
                         onClick={(e) => {
                           e.stopPropagation();
-                          setSelectedEvent(event);
+                          setActiveRightPanelTab("tasks");
                         }}
-                        style={{ backgroundColor: bgColor }}
-                        className="w-full text-left px-2 py-0.5 rounded text-xs font-medium text-white truncate shadow-2xs hover:brightness-95 cursor-pointer block"
-                        title={event.title}
+                        className="w-full flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium text-white dark:text-[#c2e7ff] truncate shadow-2xs hover:brightness-95 cursor-pointer bg-[#0b57d0] dark:bg-[#004a77]"
+                        title={`Task: ${task.title}`}
                       >
-                        {event.title}
-                      </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleTaskCompleted(task.id, !task.isCompleted);
+                          }}
+                          aria-label={`Mark "${task.title}" as ${task.isCompleted ? "incomplete" : "complete"}`}
+                          className="w-3 h-3 rounded-full border border-white dark:border-[#c2e7ff] flex items-center justify-center shrink-0 hover:bg-white/20"
+                        >
+                          {task.isCompleted && (
+                            <Check size={9} className="stroke-[3]" />
+                          )}
+                        </button>
+                        <span
+                          className={cn(
+                            "truncate",
+                            task.isCompleted && "line-through opacity-75",
+                          )}
+                        >
+                          {task.title}
+                        </span>
+                      </div>
                     );
-                  }
+                  })}
 
-                  // Task Item
-                  const task = item.data;
-                  return (
-                    <div
-                      key={`task-${task.id}`}
+                  {/* +N More Link */}
+                  {overflowCount > 0 && (
+                    <button
+                      type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        setActiveRightPanelTab("tasks");
+                        setOverflowDate(date);
                       }}
-                      className="w-full flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-medium text-white truncate shadow-2xs hover:brightness-95 cursor-pointer bg-[#3f51b5] dark:bg-[#3949ab]"
-                      title={`Task: ${task.title}`}
+                      className="text-[11px] font-medium text-[#5e5e5e] hover:text-[#0b57d0] dark:text-[#9aa0a6] dark:hover:text-[#a8c7fa] px-1 py-0.5 cursor-pointer block"
                     >
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleTaskCompleted(task.id, !task.isCompleted);
-                        }}
-                        className="w-3 h-3 rounded-full border border-white flex items-center justify-center shrink-0 hover:bg-white/20"
-                      >
-                        {task.isCompleted && (
-                          <Check size={9} className="text-white stroke-[3]" />
-                        )}
-                      </button>
-                      <span
-                        className={`truncate ${
-                          task.isCompleted ? "line-through opacity-75" : ""
-                        }`}
-                      >
-                        {task.title}
-                      </span>
-                    </div>
-                  );
-                })}
-
-                {/* +N More Link */}
-                {overflowCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setOverflowDate(date);
-                    }}
-                    className="text-[11px] font-semibold text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 px-1 py-0.5 cursor-pointer block"
-                  >
-                    +{overflowCount} more
-                  </button>
-                )}
+                      +{overflowCount} more
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          },
+        )}
       </div>
 
       {/* Overflow Day Popover Modal */}
       {overflowDate && (
         <div
-          className="fixed inset-0 bg-black/20 z-50 flex items-center justify-center p-4 backdrop-blur-2xs"
+          className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4 backdrop-blur-2xs"
           onClick={() => setOverflowDate(null)}
         >
           <div
-            className="w-80 bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-4 space-y-3"
+            className="w-80 bg-white dark:bg-[#282a2c] rounded-2xl shadow-xl border border-[#e1e3e1] dark:border-[#3c4043] p-4 space-y-3"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-2">
-              <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+            <div className="flex items-center justify-between border-b border-[#eceef2] dark:border-[#3c4043] pb-2.5">
+              <h3 className="text-sm font-medium text-[#1f1f1f] dark:text-[#e3e3e3]">
                 {overflowDate.toDateString()}
               </h3>
               <button
                 type="button"
                 onClick={() => setOverflowDate(null)}
-                className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                aria-label="Close day items"
+                className="p-1 rounded-full text-[#444746] dark:text-[#c4c7c5] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
               >
-                ✕
+                <X size={16} />
               </button>
             </div>
 
-            <div className="max-h-60 overflow-y-auto space-y-1">
+            <div className="max-h-60 overflow-y-auto space-y-1.5">
               {events
                 .filter((e) => isSameDay(e.startTime, overflowDate))
                 .map((event) => {
@@ -344,7 +363,7 @@ export const MonthView: React.FC = () => {
                         setSelectedEvent(event);
                       }}
                       style={{ backgroundColor: bgColor }}
-                      className="w-full text-left px-2.5 py-1 rounded-md text-xs font-medium text-white truncate shadow-2xs hover:brightness-95 cursor-pointer block"
+                      className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-white truncate shadow-2xs hover:brightness-95 cursor-pointer block"
                     >
                       {event.title}
                     </button>
@@ -366,7 +385,7 @@ export const MonthView: React.FC = () => {
                         setOverflowDate(null);
                         setActiveRightPanelTab("tasks");
                       }}
-                      className="w-full flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-white truncate shadow-2xs hover:brightness-95 cursor-pointer bg-[#3f51b5]"
+                      className="w-full flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-white dark:text-[#c2e7ff] truncate shadow-2xs hover:brightness-95 cursor-pointer bg-[#0b57d0] dark:bg-[#004a77]"
                     >
                       <button
                         type="button"
@@ -374,16 +393,18 @@ export const MonthView: React.FC = () => {
                           e.stopPropagation();
                           toggleTaskCompleted(task.id, !task.isCompleted);
                         }}
-                        className="w-3 h-3 rounded-full border border-white flex items-center justify-center shrink-0 hover:bg-white/20"
+                        aria-label={`Mark "${task.title}" as ${task.isCompleted ? "incomplete" : "complete"}`}
+                        className="w-3 h-3 rounded-full border border-white dark:border-[#c2e7ff] flex items-center justify-center shrink-0 hover:bg-white/20"
                       >
                         {task.isCompleted && (
-                          <Check size={9} className="text-white stroke-[3]" />
+                          <Check size={9} className="stroke-[3]" />
                         )}
                       </button>
                       <span
-                        className={`truncate ${
-                          task.isCompleted ? "line-through opacity-75" : ""
-                        }`}
+                        className={cn(
+                          "truncate",
+                          task.isCompleted && "line-through opacity-75",
+                        )}
                       >
                         {task.title}
                       </span>

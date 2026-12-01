@@ -77,8 +77,7 @@ interface CalendarState {
 }
 
 export const useCalendarStore = create<CalendarState>((set, get) => ({
-  // Default to 18 November 2026 matching screenshots
-  selectedDate: new Date("2026-11-18T10:00:00"),
+  selectedDate: new Date(),
   view: "week",
   events: [],
   calendars: [],
@@ -128,7 +127,7 @@ export const useCalendarStore = create<CalendarState>((set, get) => ({
   },
 
   goToToday: () => {
-    set({ selectedDate: new Date("2026-11-18T10:00:00") });
+    set({ selectedDate: new Date() });
     get().fetchEvents();
   },
 

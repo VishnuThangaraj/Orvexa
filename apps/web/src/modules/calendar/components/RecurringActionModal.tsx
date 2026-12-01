@@ -19,15 +19,24 @@ export const RecurringActionModal: React.FC<RecurringActionModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4 backdrop-blur-2xs select-none"
+      className="fixed inset-0 bg-black/45 z-50 flex items-center justify-center p-4 backdrop-blur-[1px] select-none"
       onClick={onCancel}
     >
       <div
-        className="w-full max-w-sm bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 p-5 space-y-4"
+        role="dialog"
+        aria-modal="true"
+        aria-label={
+          actionType === "delete"
+            ? "Delete recurring event"
+            : "Edit recurring event"
+        }
+        className="w-full max-w-sm bg-white dark:bg-[#1e1f20] rounded-3xl shadow-2xl border border-[#e1e3e1] dark:border-[#303134] p-5 space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="text-base font-medium text-slate-800 dark:text-slate-100">
-          {actionType === "delete" ? "Delete recurring event" : "Edit recurring event"}
+        <h3 className="text-base font-medium text-[#1f1f1f] dark:text-[#e3e3e3]">
+          {actionType === "delete"
+            ? "Delete recurring event"
+            : "Edit recurring event"}
         </h3>
 
         <div className="space-y-3 py-1">
@@ -37,9 +46,9 @@ export const RecurringActionModal: React.FC<RecurringActionModalProps> = ({
               name="recurringMode"
               checked={selectedMode === "SINGLE"}
               onChange={() => setSelectedMode("SINGLE")}
-              className="w-4 h-4 text-blue-600 focus:ring-blue-500 cursor-pointer"
+              className="w-4 h-4 accent-[#0b57d0] dark:accent-[#a8c7fa] cursor-pointer"
             />
-            <span className="text-sm text-slate-700 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400">
+            <span className="text-sm text-[#1f1f1f] dark:text-[#e3e3e3] group-hover:text-[#0b57d0] dark:group-hover:text-[#a8c7fa] transition-colors">
               This event
             </span>
           </label>
@@ -50,26 +59,26 @@ export const RecurringActionModal: React.FC<RecurringActionModalProps> = ({
               name="recurringMode"
               checked={selectedMode === "ALL"}
               onChange={() => setSelectedMode("ALL")}
-              className="w-4 h-4 text-blue-600 focus:ring-blue-500 cursor-pointer"
+              className="w-4 h-4 accent-[#0b57d0] dark:accent-[#a8c7fa] cursor-pointer"
             />
-            <span className="text-sm text-slate-700 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400">
+            <span className="text-sm text-[#1f1f1f] dark:text-[#e3e3e3] group-hover:text-[#0b57d0] dark:group-hover:text-[#a8c7fa] transition-colors">
               All events
             </span>
           </label>
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-700">
+        <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#eceef2] dark:border-[#303134]">
           <button
             type="button"
             onClick={onCancel}
-            className="px-4 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg cursor-pointer transition-colors"
+            className="px-4 py-1.5 text-sm font-medium text-[#444746] dark:text-[#c4c7c5] hover:bg-black/5 dark:hover:bg-white/10 rounded-full cursor-pointer transition-colors"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={() => onConfirm(selectedMode)}
-            className="px-4 py-1.5 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg cursor-pointer shadow-2xs transition-colors"
+            className="px-5 py-1.5 text-sm font-medium text-white dark:text-[#041e49] bg-[#0b57d0] hover:bg-[#0842a0] dark:bg-[#a8c7fa] dark:hover:bg-[#c2e7ff] rounded-full cursor-pointer shadow-2xs transition-colors"
           >
             OK
           </button>

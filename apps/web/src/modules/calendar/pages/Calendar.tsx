@@ -1,5 +1,6 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { X } from "lucide-react";
 import { useCalendarStore } from "../store/calendar.store";
 import CalendarHeader from "../components/CalendarHeader";
 import CalendarSidebar from "../components/CalendarSidebar";
@@ -12,6 +13,7 @@ import MonthView from "../components/views/MonthView";
 import FourDaysView from "../components/views/FourDaysView";
 import YearView from "../components/views/YearView";
 import ScheduleView from "../components/views/ScheduleView";
+import CalendarTasksView from "../components/views/CalendarTasksView";
 
 export const Calendar: React.FC = () => {
   const {
@@ -24,6 +26,8 @@ export const Calendar: React.FC = () => {
     nextPeriod,
     prevPeriod,
     goToToday,
+    isSidebarOpen,
+    setSidebarOpen,
     openCreateModal,
     closeCreateModal,
     setSelectedEvent,
@@ -32,6 +36,7 @@ export const Calendar: React.FC = () => {
   } = useCalendarStore();
 
   const [searchParams, setSearchParams] = useSearchParams();
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   // Handle URL query parameters for cross-module integration (e.g. Schedule from Orvexa Meet)
   useEffect(() => {
@@ -74,6 +79,7 @@ export const Calendar: React.FC = () => {
       }
 
       if (e.key === "Escape") {
+        setIsMobileSidebarOpen(false);
         setSelectedEvent(null);
         closeCreateModal();
         return;
@@ -138,6 +144,23 @@ export const Calendar: React.FC = () => {
     setSelectedEvent,
   ]);
 
+  const handleToggleSidebar = () => {
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(min-width: 1024px)").matches
+    ) {
+      setSidebarOpen((prev) => !prev);
+    } else {
+      setIsMobileSidebarOpen((prev) => {
+        const next = !prev;
+        if (next && !isSidebarOpen) {
+          setSidebarOpen(true);
+        }
+        return next;
+      });
+    }
+  };
+
   const renderActiveView = () => {
     switch (view) {
       case "day":
@@ -161,59 +184,75 @@ export const Calendar: React.FC = () => {
     <div
       role="application"
       aria-label="Orvexa Calendar Application"
-      className="flex flex-col h-full w-full bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 overflow-hidden select-none"
+      className="relative flex h-full w-full bg-[#f6f8fc] dark:bg-[#131314] text-[#1f1f1f] dark:text-[#e3e3e3] overflow-hidden p-2 md:py-2 md:pr-4 md:pl-0 transition-colors select-none"
     >
-      {/* 1. Orvexa Calendar Top Bar Header */}
-      <CalendarHeader />
-
-      {/* 2. Main Body: Left Sidebar + Central Grid Viewport + Right Side Panel + Side Rail */}
-      <div className="flex flex-1 w-full overflow-hidden relative bg-[#f6f8fc] dark:bg-[#131314]">
-        {/* Left Sidebar (Mini calendar, Create, Checklists) */}
-        <CalendarSidebar />
-
-        <div className="flex flex-1 min-w-0 h-full p-2 md:py-2 md:pr-4 md:pl-0">
-          {/* Center Grid Viewport */}
-          <main
-            className="flex-1 h-full overflow-hidden bg-white dark:bg-[#1e1f20] rounded-2xl border border-[#e1e3e1]/80 dark:border-[#303134] shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col relative"
-            role="main"
-          >
-          {isLoading && (
-            <div
-              role="progressbar"
-              aria-label="Loading calendar data"
-              className="absolute top-0 left-0 right-0 h-0.5 bg-blue-600 animate-pulse z-40"
-            />
-          )}
-
-          {/* Active View Shell */}
-          <div
-            className="flex-1 w-full h-full overflow-hidden flex flex-col"
-            id="calendar-view-container"
-          >
-            {activeTopTab === "tasks" ? (
-              <div className="p-6 flex flex-col h-full overflow-y-auto">
-                <h2 className="text-xl font-normal text-slate-800 dark:text-slate-100 mb-4">
-                  My Tasks
-                </h2>
-                <p className="text-sm text-slate-500">
-                  Tasks view active. Use the side panel or calendar top toggle to switch.
-                </p>
-              </div>
-            ) : (
-              renderActiveView()
-            )}
-          </div>
-        </main>
-
-          {/* Shared Right Workspace Panel & Rail */}
-          <WorkspaceRightSidebar />
+      {/* Desktop Left Calendar Sidebar */}
+      {isSidebarOpen && (
+        <div className="hidden lg:flex shrink-0 h-full">
+          <CalendarSidebar />
         </div>
-      </div>
+      )}
 
-      {/* 3. Event Details Popover */}
+      {/* Mobile Drawer Sidebar Overlay */}
+      {isMobileSidebarOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden flex">
+          <div
+            className="fixed inset-0 bg-black/45 backdrop-blur-[1px]"
+            onClick={() => setIsMobileSidebarOpen(false)}
+          />
+          <div className="relative z-50 h-full bg-[#f6f8fc] dark:bg-[#131314] shadow-2xl border-r border-[#e1e3e1] dark:border-[#303134] flex flex-col">
+            <div className="flex items-center justify-end px-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setIsMobileSidebarOpen(false)}
+                aria-label="Close calendar navigation"
+                className="p-2 rounded-full text-[#444746] dark:text-[#c4c7c5] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+              >
+                <X className="size-4.5" />
+              </button>
+            </div>
+            <CalendarSidebar
+              onActionComplete={() => setIsMobileSidebarOpen(false)}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Main Calendar Surface - Orvexa M3 Rounded Container */}
+      <main
+        className="flex-1 flex flex-col min-w-0 h-full bg-white dark:bg-[#1e1f20] rounded-2xl border border-[#e1e3e1]/80 dark:border-[#303134] shadow-[0_1px_2px_rgba(0,0,0,0.04)] overflow-hidden relative"
+        role="main"
+      >
+        {/* Integrated Calendar Toolbar */}
+        <CalendarHeader onToggleSidebar={handleToggleSidebar} />
+
+        {/* Subtle loading indicator bar matching MailPagination */}
+        {isLoading && (
+          <div
+            role="progressbar"
+            aria-label="Loading calendar data"
+            className="w-full h-0.5 bg-[#d3e3fd] dark:bg-[#004a77]/40 overflow-hidden shrink-0"
+          >
+            <div className="h-full bg-[#0b57d0] dark:bg-[#a8c7fa] w-full animate-pulse" />
+          </div>
+        )}
+
+        {/* Active View Shell */}
+        <div
+          className="flex-1 w-full min-h-0 overflow-hidden flex flex-col"
+          id="calendar-view-container"
+        >
+          {activeTopTab === "tasks" ? <CalendarTasksView /> : renderActiveView()}
+        </div>
+      </main>
+
+      {/* Shared Right Workspace Panel & Rail */}
+      <WorkspaceRightSidebar />
+
+      {/* Event Details Popover */}
       <EventDetailsPopover />
 
-      {/* 4. Event Creation / Editing Modal */}
+      {/* Event Creation / Editing Modal */}
       <CreateEventModal />
     </div>
   );
