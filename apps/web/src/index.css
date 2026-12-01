@@ -46,4 +46,46 @@ body,
   scrollbar-width: none !important;
 }
 
+@keyframes hanging-drop-sway {
+  0% {
+    opacity: 0;
+    transform: translateY(-18px) rotate(-3deg);
+  }
+  45% {
+    opacity: 1;
+    transform: translateY(5px) rotate(2.2deg);
+  }
+  70% {
+    transform: translateY(-2px) rotate(-1.2deg);
+  }
+  85% {
+    transform: translateY(1px) rotate(0.5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg);
+  }
+}
+
+@keyframes hanging-gentle-sway {
+  0%,
+  100% {
+    transform: rotate(-1.1deg);
+  }
+  50% {
+    transform: rotate(1.1deg);
+  }
+}
+
+.animate-hanging-card {
+  transform-origin: top center;
+  animation:
+    hanging-drop-sway 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards,
+    hanging-gentle-sway 5.5s ease-in-out 0.9s infinite;
+}
+
+.animate-hanging-card:hover {
+  animation-play-state: paused;
+}
+
 

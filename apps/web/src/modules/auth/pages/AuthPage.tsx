@@ -10,6 +10,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { initialLoginState } from "../states/initial-login.state";
 import { useForgotPassword, useLogin } from "../hooks/use-auth.hooks";
 import type { ApiResponse } from "../types";
+import {
+  AdminCredentialsTag,
+  type DemoCredential,
+} from "../components/AdminCredentialsTag";
 
 interface FormErrors {
   identifier?: string;
@@ -174,8 +178,49 @@ const AuthPage: React.FC = () => {
   const isPending =
     loginMutation.isPending || forgotPasswordMutation.isPending;
 
+  const envAdminUsername = import.meta.env.VITE_ADMIN_USERNAME?.trim();
+  const envAdminPassword = import.meta.env.VITE_ADMIN_PASSWORD?.trim();
+  const envMemberUsername = import.meta.env.VITE_MEMBER_USERNAME?.trim();
+  const envMemberPassword = import.meta.env.VITE_MEMBER_PASSWORD?.trim();
+
+  const demoCredentials: DemoCredential[] = [
+    ...(envAdminUsername && envAdminPassword
+      ? [
+          {
+            role: "admin" as const,
+            label: "Admin Access",
+            username: envAdminUsername,
+            password: envAdminPassword,
+          },
+        ]
+      : []),
+    ...(envMemberUsername && envMemberPassword
+      ? [
+          {
+            role: "member" as const,
+            label: "Member Access",
+            username: envMemberUsername,
+            password: envMemberPassword,
+          },
+        ]
+      : []),
+  ];
+
+  const handleAutoFillDemo = (username: string, password: string) => {
+    setCredentials({ identifier: username, password });
+    setErrors({});
+    setInfoMessage(null);
+    setIsPasswordStep(true);
+  };
+
   return (
-    <div className="flex flex-col justify-center items-center min-h-screen w-full bg-[#f0f4f9] dark:bg-[#1e1f20] p-4 transition-colors duration-200">
+    <div className="relative flex flex-col justify-center items-center min-h-screen w-full bg-[#f0f4f9] dark:bg-[#1e1f20] p-4 transition-colors duration-200">
+      {demoCredentials.length > 0 && (
+        <AdminCredentialsTag
+          credentials={demoCredentials}
+          onAutoFill={handleAutoFillDemo}
+        />
+      )}
       <div className="w-full max-w-262 flex flex-col gap-4">
         <form
           onSubmit={handleSubmit}
