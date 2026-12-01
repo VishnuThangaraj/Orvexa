@@ -68,9 +68,6 @@ export const AdminCredentialsTag: React.FC<AdminCredentialsTagProps> = ({
               {activeCred.label}
             </span>
           </div>
-          <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#f0f4f9] dark:bg-[#282a2c] text-[#444746] dark:text-[#c4c7c5] font-medium shrink-0">
-            ENV
-          </span>
         </div>
 
         {/* Role Switcher when multiple credentials exist */}
