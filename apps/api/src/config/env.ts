@@ -7,18 +7,52 @@ const optional = (name: string, fallback = ""): string => {
   return value && value.length > 0 ? value : fallback;
 };
 
-const defaultClientOrigin = (): string => {
-  const explicit = optional("CLIENT_ORIGIN").trim();
-  if (explicit) return explicit;
+export const normalizeOrigin = (origin: string): string =>
+  origin.trim().replace(/\/+$/, "");
 
-  const vercelProdUrl = optional("VERCEL_PROJECT_PRODUCTION_URL").trim();
-  if (vercelProdUrl) return `https://${vercelProdUrl}`;
-
-  const vercelUrl = optional("VERCEL_URL").trim();
-  if (vercelUrl) return `https://${vercelUrl}`;
-
-  return "http://localhost:5155";
+const parseOriginList = (raw: string | undefined): string[] => {
+  if (!raw) return [];
+  return raw.split(",").map(normalizeOrigin).filter(Boolean);
 };
+
+export const toHttpsOrigin = (host: string): string =>
+  `https://${host.trim().replace(/^https?:\/\//, "").replace(/\/+$/, "")}`;
+
+/**
+ * Collects allowed client origins from `CLIENT_ORIGIN`, `CLIENT_ORIGINS`,
+ * and any `CLIENT_ORIGIN_*` env vars, falling back to Vercel URLs or localhost.
+ */
+export const collectClientOrigins = (
+  source: Record<string, string | undefined> = process.env,
+): string[] => {
+  const collected: string[] = [
+    ...parseOriginList(source.CLIENT_ORIGIN),
+    ...parseOriginList(source.CLIENT_ORIGINS),
+  ];
+
+  const suffixedKeys = Object.keys(source)
+    .filter((key) => /^CLIENT_ORIGIN_.+/.test(key))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+  for (const key of suffixedKeys) {
+    collected.push(...parseOriginList(source[key]));
+  }
+
+  const deduped = Array.from(new Set(collected));
+  if (deduped.length > 0) {
+    return deduped;
+  }
+
+  const vercelProdUrl = source.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  if (vercelProdUrl) return [toHttpsOrigin(vercelProdUrl)];
+
+  const vercelUrl = source.VERCEL_URL?.trim();
+  if (vercelUrl) return [toHttpsOrigin(vercelUrl)];
+
+  return ["http://localhost:5155"];
+};
+
+const clientOrigins = collectClientOrigins();
 
 const env = {
   PORT: Number(process.env.PORT) || 6970,
@@ -26,7 +60,8 @@ const env = {
 
   PROJECT_VERSION: optional("PROJECT_VERSION", "1.0.0"),
 
-  CLIENT_ORIGIN: defaultClientOrigin(),
+  CLIENT_ORIGIN: clientOrigins.join(","),
+  CLIENT_ORIGINS: clientOrigins,
 
   DATABASE_URL:
     optional("DATABASE_URL").trim() || optional("CLOUD_DATABASE_URL").trim(),
