@@ -267,7 +267,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
               {message.parentMessage.sender?.fullName}
             </span>
             <span className="text-slate-500 dark:text-slate-400 truncate max-w-xs">
-              {message.parentMessage.content}
+              {message.parentMessage.content || "Attachment"}
             </span>
           </div>
         )}
@@ -287,7 +287,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
         >
           {/* Attachments rendering */}
           {message.attachments && message.attachments.length > 0 && (
-            <div className="space-y-2 mb-2">
+            <div className={cn("space-y-2", message.content ? "mb-2" : "mb-1")}>
               {message.attachments.map((att: ChatAttachment) => {
                 const asset = att.asset;
                 if (!asset) return null;
@@ -596,14 +596,16 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           {/* Context Popover */}
           {showMenu && (
             <div className="absolute right-0 bottom-full mb-1 w-36 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-lg p-1 z-30 space-y-0.5 text-xs">
-              <button
-                type="button"
-                onClick={handleCopy}
-                className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 text-slate-700 dark:text-slate-300"
-              >
-                <Copy size={13} />
-                <span>Copy</span>
-              </button>
+              {Boolean(message.content) && (
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 text-slate-700 dark:text-slate-300"
+                >
+                  <Copy size={13} />
+                  <span>Copy</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleCopyLink}

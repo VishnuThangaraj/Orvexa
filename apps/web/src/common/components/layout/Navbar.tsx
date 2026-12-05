@@ -6,7 +6,6 @@ import {
   Check,
   LogOut,
   Settings,
-  X,
   Camera,
 } from "lucide-react";
 import { OrvexaLogo } from "@/common/components/OrvexaLogo";
@@ -138,9 +137,9 @@ export const Navbar: React.FC<NavbarProps> = ({ className = "" }) => {
             size={18}
             className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-300 pointer-events-none transition-colors"
           />
-          <div className="w-full bg-[#edf2fc] dark:bg-slate-800 text-slate-500 dark:text-slate-400 pl-11 pr-14 py-2 rounded-full text-sm border border-transparent hover:border-slate-300 dark:hover:border-slate-700 hover:bg-white dark:hover:bg-slate-900 transition-all flex items-center justify-between">
+          <div className="w-full bg-[#edf2fc] dark:bg-slate-800 text-slate-500 dark:text-slate-400 pl-11 pr-3 py-2 rounded-full text-sm border border-transparent hover:border-slate-300 dark:hover:border-slate-700 hover:bg-white dark:hover:bg-slate-900 transition-all flex items-center justify-between">
             <span>Search in workspace...</span>
-            <kbd className="px-2 py-0.5 text-[10px] font-mono text-slate-400 bg-white/70 dark:bg-slate-800/80 rounded-md border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
+            <kbd className="inline-flex items-center px-2 py-1 text-[10px] leading-none font-mono text-slate-400 bg-white/70 dark:bg-slate-800/80 rounded-md border border-slate-200/80 dark:border-slate-700/80 shadow-2xs shrink-0">
               ⌘K
             </kbd>
           </div>
@@ -260,18 +259,10 @@ export const Navbar: React.FC<NavbarProps> = ({ className = "" }) => {
 
           {isAccountMenuOpen && (
             <div className="absolute right-0 mt-2 w-80 bg-[#e9eef6] dark:bg-[#282a2c] border border-[#dadce0] dark:border-[#3c4043] rounded-[28px] shadow-2xl p-4 z-50 animate-in fade-in slide-in-from-top-2">
-              <div className="flex items-center justify-between px-2 mb-3">
+              <div className="flex items-center justify-center px-2 mb-3">
                 <span className="text-xs font-medium text-[#444746] dark:text-[#c4c7c5] truncate max-w-56">
                   {workspaceEmail}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setIsAccountMenuOpen(false)}
-                  className="p-1 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-[#444746] dark:text-[#c4c7c5] cursor-pointer"
-                  aria-label="Close account menu"
-                >
-                  <X size={16} />
-                </button>
               </div>
 
               <div className="flex flex-col items-center text-center bg-white dark:bg-[#1e1f20] rounded-3xl p-5 shadow-2xs">

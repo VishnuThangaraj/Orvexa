@@ -97,22 +97,30 @@ export const fetchConversationsQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
 });
 
-export const sendMessageSchema = z.object({
-  content: z
-    .string({ error: "Content is required" })
-    .trim()
-    .min(1, "Message content cannot be empty")
-    .max(10000, "Message content cannot exceed 10000 characters"),
-  clientMessageId: z.string().trim().max(64).optional(),
-  messageType: z
-    .enum(["TEXT", "IMAGE", "FILE", "AUDIO", "SYSTEM"])
-    .optional()
-    .default("TEXT"),
-  parentMessageId: numericIdSchema.nullable().optional(),
-  attachmentIds: z.array(numericIdSchema).optional().default([]),
-  mentionedUserIds: z.array(numericIdSchema).optional().default([]),
-  isMentionAll: z.boolean().optional().default(false),
-});
+export const sendMessageSchema = z
+  .object({
+    content: z
+      .string({ error: "Content is required" })
+      .trim()
+      .max(10000, "Message content cannot exceed 10000 characters")
+      .default(""),
+    clientMessageId: z.string().trim().max(64).optional(),
+    messageType: z
+      .enum(["TEXT", "IMAGE", "FILE", "AUDIO", "SYSTEM"])
+      .optional()
+      .default("TEXT"),
+    parentMessageId: numericIdSchema.nullable().optional(),
+    attachmentIds: z.array(numericIdSchema).optional().default([]),
+    mentionedUserIds: z.array(numericIdSchema).optional().default([]),
+    isMentionAll: z.boolean().optional().default(false),
+  })
+  .refine(
+    (data) => data.content.length > 0 || (data.attachmentIds?.length ?? 0) > 0,
+    {
+      message: "Message content cannot be empty",
+      path: ["content"],
+    },
+  );
 
 export const editMessageSchema = z.object({
   content: z

@@ -40,9 +40,9 @@ export const GreetingHeader: React.FC<GreetingHeaderProps> = ({
         </h1>
 
         <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-          <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-xs font-medium text-slate-600 dark:text-slate-300 shadow-2xs">
-            <CalendarIcon size={13} className="text-[#1a73e8]" />
-            <span>{formattedDate}</span>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-xs font-medium leading-none text-slate-600 dark:text-slate-300 shadow-2xs">
+            <CalendarIcon size={13} className="text-[#1a73e8] shrink-0" />
+            <span className="mt-0.5">{formattedDate}</span>
           </span>
           <span>•</span>
           <span>Welcome to your Orvexa overview</span>

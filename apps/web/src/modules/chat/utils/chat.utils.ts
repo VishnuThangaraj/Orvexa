@@ -92,6 +92,22 @@ export function isConversationUnread(
   return new Date(lastMsg.createdAt) > new Date(userParticipant.lastReadAt);
 }
 
+/**
+ * Count non-archived conversations that have unread messages for the given user.
+ */
+export function countUnreadConversations(
+  conversations: Conversation[],
+  currentUserId?: string | number | null,
+): number {
+  return conversations.filter((conv) => {
+    const userParticipant = conv.participants.find(
+      (p) => String(p.userId) === String(currentUserId),
+    );
+    if (userParticipant?.isArchived) return false;
+    return isConversationUnread(conv, currentUserId);
+  }).length;
+}
+
 export function applyReadReceiptToConversation(
   conv: Conversation,
   readerUserId: string,

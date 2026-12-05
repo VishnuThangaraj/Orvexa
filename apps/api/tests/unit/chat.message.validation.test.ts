@@ -23,12 +23,21 @@ test("Chat Message Validation Schemas Unit Tests", async (t) => {
     assert.equal(defaultType.messageType, "TEXT");
   });
 
-  await t.test("sendMessageSchema rejects empty content", () => {
+  await t.test("sendMessageSchema rejects empty content when no attachments", () => {
     assert.throws(() => {
       sendMessageSchema.parse({
         content: "   ",
       });
     });
+  });
+
+  await t.test("sendMessageSchema allows empty content when attachments are provided", () => {
+    const parsed = sendMessageSchema.parse({
+      content: "",
+      attachmentIds: ["456"],
+    });
+    assert.equal(parsed.content, "");
+    assert.deepEqual(parsed.attachmentIds, ["456"]);
   });
 
   await t.test("sendMessageSchema validates threading and attachments", () => {

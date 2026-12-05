@@ -13,6 +13,10 @@ import {
   startTrashPurgeWorker,
   stopTrashPurgeWorker,
 } from "./modules/drive/drive.worker.js";
+import {
+  startMailAttachmentPurgeWorker,
+  stopMailAttachmentPurgeWorker,
+} from "./modules/mail/mail.worker.js";
 
 const bootstrap = async () => {
   const PORT = env.PORT;
@@ -40,6 +44,7 @@ const bootstrap = async () => {
     httpServer.listen(PORT, () => {
       console.log(`Orvexa Server Running on PORT : ${PORT}`);
       startTrashPurgeWorker();
+      startMailAttachmentPurgeWorker();
     });
 
     // Graceful Shutdown
@@ -50,6 +55,7 @@ const bootstrap = async () => {
 
       console.log(`Signal Received ${signal}, Shutting down gracefully...`);
       stopTrashPurgeWorker();
+      stopMailAttachmentPurgeWorker();
 
       httpServer.close(async () => {
         try {

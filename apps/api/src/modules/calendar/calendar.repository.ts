@@ -1,4 +1,5 @@
 import { prisma } from "../../config/prisma.js";
+import type { Prisma } from "../../generated/prisma/client.js";
 import type {
   CalendarEventType,
   EventVisibility,
@@ -410,67 +411,8 @@ export class CalendarRepository {
       updatePayload.recurrenceExceptions = data.recurrenceExceptions;
     if (data.meetingId !== undefined) updatePayload.meetingId = data.meetingId;
 
-    // Execute in transaction if guests or reminders are being updated
-    return prisma.$transaction(async (tx) => {
-      if (data.guestUserIds !== undefined) {
-        // Retain existing accepted status for creator
-        await tx.calendarParticipant.deleteMany({
-          where: {
-            eventId,
-            userId: { not: userId },
-          },
-        });
-
-        const newGuests = data.guestUserIds.filter((id) => id !== userId);
-        if (newGuests.length > 0) {
-          await tx.calendarParticipant.createMany({
-            data: newGuests.map((gId) => ({
-              eventId,
-              userId: gId,
-              responseStatus: "PENDING" as InvitationStatus,
-            })),
-            skipDuplicates: true,
-          });
-        }
-      }
-
-      if (data.reminders !== undefined) {
-        await tx.calendarReminder.deleteMany({
-          where: { eventId, userId },
-        });
-
-        if (data.reminders.length > 0) {
-          const startTime = data.startTime ?? (await tx.calendarEvent.findUnique({ where: { id: eventId } }))?.startTime;
-          if (startTime) {
-            await tx.calendarReminder.createMany({
-              data: data.reminders.map((r) => ({
-                eventId,
-                userId,
-                minutesBefore: r.minutesBefore,
-                remindAt: new Date(startTime.getTime() - r.minutesBefore * 60 * 1000),
-              })),
-            });
-          }
-        }
-      }
-
-      if (data.attachments !== undefined) {
-        await tx.calendarEventAttachment.deleteMany({
-          where: { eventId },
-        });
-
-        if (data.attachments.length > 0) {
-          await tx.calendarEventAttachment.createMany({
-            data: data.attachments.map((att) => ({
-              eventId,
-              driveFileId: att.fileId ? BigInt(att.fileId) : null,
-              assetId: att.assetId ? BigInt(att.assetId) : null,
-            })),
-          });
-        }
-      }
-
-      return tx.calendarEvent.update({
+    const runEventUpdate = (client: Prisma.TransactionClient | typeof prisma) =>
+      client.calendarEvent.update({
         where: { id: eventId },
         data: updatePayload,
         include: {
@@ -531,6 +473,77 @@ export class CalendarRepository {
           },
         },
       });
+
+    const hasRelationUpdates =
+      data.guestUserIds !== undefined ||
+      data.reminders !== undefined ||
+      data.attachments !== undefined;
+
+    if (!hasRelationUpdates) {
+      return runEventUpdate(prisma);
+    }
+
+    // Execute in transaction if guests, reminders, or attachments are being updated
+    return prisma.$transaction(async (tx) => {
+      if (data.guestUserIds !== undefined) {
+        // Retain existing accepted status for creator
+        await tx.calendarParticipant.deleteMany({
+          where: {
+            eventId,
+            userId: { not: userId },
+          },
+        });
+
+        const newGuests = data.guestUserIds.filter((id) => id !== userId);
+        if (newGuests.length > 0) {
+          await tx.calendarParticipant.createMany({
+            data: newGuests.map((gId) => ({
+              eventId,
+              userId: gId,
+              responseStatus: "PENDING" as InvitationStatus,
+            })),
+            skipDuplicates: true,
+          });
+        }
+      }
+
+      if (data.reminders !== undefined) {
+        await tx.calendarReminder.deleteMany({
+          where: { eventId, userId },
+        });
+
+        if (data.reminders.length > 0) {
+          const startTime = data.startTime ?? (await tx.calendarEvent.findUnique({ where: { id: eventId } }))?.startTime;
+          if (startTime) {
+            await tx.calendarReminder.createMany({
+              data: data.reminders.map((r) => ({
+                eventId,
+                userId,
+                minutesBefore: r.minutesBefore,
+                remindAt: new Date(startTime.getTime() - r.minutesBefore * 60 * 1000),
+              })),
+            });
+          }
+        }
+      }
+
+      if (data.attachments !== undefined) {
+        await tx.calendarEventAttachment.deleteMany({
+          where: { eventId },
+        });
+
+        if (data.attachments.length > 0) {
+          await tx.calendarEventAttachment.createMany({
+            data: data.attachments.map((att) => ({
+              eventId,
+              driveFileId: att.fileId ? BigInt(att.fileId) : null,
+              assetId: att.assetId ? BigInt(att.assetId) : null,
+            })),
+          });
+        }
+      }
+
+      return runEventUpdate(tx);
     });
   }
 

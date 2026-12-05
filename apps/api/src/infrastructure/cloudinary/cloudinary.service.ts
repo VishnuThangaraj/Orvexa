@@ -1,8 +1,18 @@
+import https from "node:https";
 import type { UploadApiErrorResponse, UploadApiResponse } from "cloudinary";
 import AppError from "../../common/errors/AppError.js";
 import cloudinary, {
   isCloudinaryConfigured,
 } from "../../config/cloudinary.js";
+
+const CLOUDINARY_UPLOAD_TIMEOUT_MS = 120_000;
+
+// Dedicated agent prevents Node's default globalAgent socket timeout (5s in Node 26)
+// from aborting multipart uploads before Cloudinary finishes processing.
+const cloudinaryHttpsAgent = new https.Agent({
+  keepAlive: true,
+  timeout: CLOUDINARY_UPLOAD_TIMEOUT_MS,
+});
 
 export interface CloudinaryUploadOptions {
   folder?: string;
@@ -31,6 +41,8 @@ export const uploadBufferToCloudinary = (
       public_id: options.public_id,
       overwrite: options.overwrite,
       type: options.type,
+      agent: cloudinaryHttpsAgent,
+      timeout: CLOUDINARY_UPLOAD_TIMEOUT_MS,
     };
 
     if (options.folder !== undefined) {
@@ -67,10 +79,16 @@ export const deleteFromCloudinary = async (
   if (!isCloudinaryConfigured) {
     throw new AppError("Cloudinary is not configured", 500);
   }
-  await cloudinary.uploader.destroy(publicId, {
+  const destroyOptions = {
     resource_type: resourceType,
     type: deliveryType,
-  });
+    agent: cloudinaryHttpsAgent,
+    timeout: CLOUDINARY_UPLOAD_TIMEOUT_MS,
+  } as {
+    resource_type: "image" | "video" | "raw";
+    type: "upload" | "authenticated" | "private";
+  };
+  await cloudinary.uploader.destroy(publicId, destroyOptions);
 };
 
 export default {

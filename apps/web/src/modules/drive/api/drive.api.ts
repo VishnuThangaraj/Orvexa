@@ -1,5 +1,6 @@
 import api, { API_BASE_URL } from "@/common/service/api";
 import type { ApiResponse } from "@/modules/auth/types";
+import { inferMimeTypeFromFilename } from "../utils/drive.utils";
 import type {
   DriveAccessRequestItem,
   DriveActivityItem,
@@ -44,6 +45,20 @@ async function extractBlobErrorMessage(err: unknown, fallback: string): Promise<
     return String((blobData as { message: unknown }).message);
   }
   return errObj?.message || fallback;
+}
+
+function getResponseHeader(headers: unknown, name: string): string | undefined {
+  if (!headers || typeof headers !== "object") return undefined;
+  const headerBag = headers as {
+    get?: (headerName: string) => unknown;
+    [key: string]: unknown;
+  };
+  if (typeof headerBag.get === "function") {
+    const val = headerBag.get(name);
+    if (typeof val === "string" && val.length > 0) return val;
+  }
+  const direct = headerBag[name] ?? headerBag[name.toLowerCase()];
+  return typeof direct === "string" && direct.length > 0 ? direct : undefined;
 }
 
 /**
@@ -409,7 +424,12 @@ export const driveApi = {
    */
   fetchFileStreamBlob: async (
     fileId: string,
-    options?: { token?: string; mimeType?: string; signal?: AbortSignal },
+    options?: {
+      token?: string;
+      mimeType?: string;
+      filename?: string;
+      signal?: AbortSignal;
+    },
   ): Promise<{ blob: Blob; url: string; mimeType: string }> => {
     try {
       const res = await api.get(`/drive/files/${fileId}/stream`, {
@@ -417,11 +437,26 @@ export const driveApi = {
         responseType: "blob",
         signal: options?.signal,
       });
-      const contentType =
-        res.headers?.["content-type"] ||
+      const headerType = getResponseHeader(res.headers, "content-type");
+      const rawType =
+        headerType ||
         options?.mimeType ||
         res.data?.type ||
         "application/octet-stream";
+      const isGeneric =
+        !rawType ||
+        rawType.toLowerCase().startsWith("application/octet-stream") ||
+        rawType.toLowerCase().startsWith("binary/octet-stream");
+      const preferredOptionMime =
+        options?.mimeType &&
+        options.mimeType.toLowerCase() !== "application/octet-stream"
+          ? options.mimeType
+          : null;
+      const contentType = isGeneric
+        ? preferredOptionMime ||
+          inferMimeTypeFromFilename(options?.filename) ||
+          rawType
+        : rawType;
       const blob = new Blob([res.data], { type: contentType });
       return {
         blob,
@@ -451,7 +486,13 @@ export const driveApi = {
       responseType: "blob",
       signal: options?.signal,
     });
-    const contentType = res.headers?.["content-type"] || res.data?.type || "image/webp";
+    const contentType =
+      getResponseHeader(res.headers, "content-type") ||
+      res.data?.type ||
+      "image/webp";
+    if (!contentType.toLowerCase().startsWith("image/")) {
+      throw new Error("Invalid thumbnail content type");
+    }
     const blob = new Blob([res.data], { type: contentType });
     return window.URL.createObjectURL(blob);
   },

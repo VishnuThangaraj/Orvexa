@@ -136,13 +136,19 @@ export class CloudinaryStorageProvider implements IStorageProvider {
     const resourceType = toCloudinaryResourceType(asset.resourceType, asset.mimeType);
     const deliveryType = toCloudinaryDeliveryType(asset.deliveryType);
 
+    const hasFormatSuffix =
+      Boolean(asset.format) &&
+      asset.publicId.toLowerCase().endsWith(`.${asset.format!.toLowerCase()}`);
+    const resolvedFormat =
+      resourceType !== "raw" && !hasFormatSuffix ? (asset.format ?? undefined) : undefined;
+
     if (asset.secureUrl && deliveryType === "authenticated") {
       // Signed URL for authenticated/private Cloudinary assets
       return cloudinary.url(asset.publicId, {
         resource_type: resourceType,
         type: deliveryType,
         version: asset.version ?? undefined,
-        format: resourceType !== "raw" ? (asset.format ?? undefined) : undefined,
+        format: resolvedFormat,
         sign_url: true,
         secure: true,
       });
@@ -154,7 +160,7 @@ export class CloudinaryStorageProvider implements IStorageProvider {
         resource_type: resourceType,
         type: deliveryType,
         version: asset.version ?? undefined,
-        format: resourceType !== "raw" ? (asset.format ?? undefined) : undefined,
+        format: resolvedFormat,
         sign_url: deliveryType !== "upload",
         secure: true,
       })

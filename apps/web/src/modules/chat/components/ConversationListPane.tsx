@@ -599,7 +599,15 @@ export const ConversationListPane: React.FC = () => {
                             This message was deleted
                           </span>
                         ) : (
-                          lastMessage.content
+                          lastMessage.content || (
+                            <span className="italic opacity-80">
+                              {lastMessage.messageType === "IMAGE"
+                                ? "Photo"
+                                : lastMessage.messageType === "AUDIO"
+                                  ? "Audio"
+                                  : "Attachment"}
+                            </span>
+                          )
                         )
                       ) : (
                         <span className="italic opacity-60">

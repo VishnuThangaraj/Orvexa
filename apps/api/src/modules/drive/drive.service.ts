@@ -1138,13 +1138,17 @@ export class DriveService {
     );
 
     const ext = path.extname(session.filename).replace(/^\./, "");
-    const resourceType = inferResourceType(session.mimeType);
+    const resolvedMimeType =
+      !session.mimeType || session.mimeType === "application/octet-stream"
+        ? mime.lookup(session.filename) || session.mimeType || "application/octet-stream"
+        : session.mimeType;
+    const resourceType = inferResourceType(resolvedMimeType);
 
     // Create FileAsset
     const asset = await prisma.fileAsset.create({
       data: buildFileAssetData(userId, stitched, {
         originalFilename: session.filename,
-        mimeType: session.mimeType,
+        mimeType: resolvedMimeType,
         fallbackStorageKey: session.storageKey,
         fallbackResourceType: resourceType,
         fallbackFormat: ext || null,
@@ -1323,7 +1327,11 @@ export class DriveService {
     this.recordRecentAccess(userId, { fileId }).catch(() => {});
 
     const totalBytes = Number(file.currentAsset.bytes);
-    const mimeType = file.currentAsset.mimeType;
+    const rawMimeType = file.currentAsset.mimeType;
+    const mimeType =
+      !rawMimeType || rawMimeType.toLowerCase() === "application/octet-stream"
+        ? mime.lookup(file.name) || rawMimeType || "application/octet-stream"
+        : rawMimeType;
 
     // Handle HTTP Range header if present
     if (options?.range) {
@@ -1386,9 +1394,38 @@ export class DriveService {
       options?.linkToken,
     );
 
-    const mimeType = file.currentAsset.mimeType.toLowerCase();
-    if (!mimeType.startsWith("image/") || mimeType === "image/svg+xml") {
+    const rawMimeType = file.currentAsset.mimeType.toLowerCase();
+    const mimeType =
+      !rawMimeType || rawMimeType === "application/octet-stream"
+        ? (mime.lookup(file.name) || rawMimeType).toLowerCase()
+        : rawMimeType;
+
+    if (!mimeType.startsWith("image/")) {
       return null;
+    }
+
+    const MAX_PASSTHROUGH_THUMB_BYTES = 5 * 1024 * 1024;
+    const BROWSER_IMAGE_PASSTHROUGH_TYPES = new Set([
+      "image/svg+xml",
+      "image/x-icon",
+      "image/vnd.microsoft.icon",
+      "image/bmp",
+      "image/gif",
+      "image/png",
+      "image/jpeg",
+      "image/webp",
+      "image/avif",
+    ]);
+
+    if (mimeType === "image/svg+xml") {
+      const svgBuffer = await resolveAssetBuffer(file.currentAsset);
+      if (svgBuffer.length === 0 || svgBuffer.length > MAX_PASSTHROUGH_THUMB_BYTES) {
+        return null;
+      }
+      return {
+        buffer: svgBuffer,
+        mimeType: "image/svg+xml",
+      };
     }
 
     const width = Math.min(Math.max(options?.width || 200, 16), 1024);
@@ -1400,15 +1437,33 @@ export class DriveService {
     }
 
     const buffer = await resolveAssetBuffer(file.currentAsset);
-    const resizedBuffer = await sharp(buffer)
-      .resize(width, height, { fit: "cover", withoutEnlargement: true })
-      .webp({ quality: 80 })
-      .toBuffer();
+    if (buffer.length === 0) {
+      return null;
+    }
 
-    return {
-      buffer: resizedBuffer,
-      mimeType: "image/webp",
-    };
+    try {
+      const resizedBuffer = await sharp(buffer)
+        .rotate()
+        .resize(width, height, { fit: "cover", withoutEnlargement: true })
+        .webp({ quality: 80 })
+        .toBuffer();
+
+      return {
+        buffer: resizedBuffer,
+        mimeType: "image/webp",
+      };
+    } catch {
+      if (
+        BROWSER_IMAGE_PASSTHROUGH_TYPES.has(mimeType) &&
+        buffer.length <= MAX_PASSTHROUGH_THUMB_BYTES
+      ) {
+        return {
+          buffer,
+          mimeType,
+        };
+      }
+      return null;
+    }
   }
 
   /**

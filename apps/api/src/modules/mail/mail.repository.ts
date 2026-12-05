@@ -44,6 +44,7 @@ class MailRepository {
               resourceType: true,
               format: true,
               secureUrl: true,
+              cloudDeletedAt: true,
             },
           },
         },
@@ -1097,6 +1098,133 @@ class MailRepository {
       }
 
       return { added, removed };
+    });
+  }
+
+  /**
+   * Returns distinct message IDs (from the input list) that have at least one
+   * non-cloud-deleted attachment and are trashed by the given user.
+   */
+  async findTrashedMessageIdsWithAttachments(
+    userId: bigint,
+    messageIds: bigint[],
+  ): Promise<bigint[]> {
+    if (messageIds.length === 0) return [];
+    const rows = await prisma.mailAttachment.findMany({
+      where: {
+        messageId: { in: messageIds },
+        asset: { cloudDeletedAt: null },
+        message: {
+          userStates: {
+            some: {
+              userId,
+              isTrashed: true,
+            },
+          },
+        },
+      },
+      select: { messageId: true },
+      distinct: ["messageId"],
+    });
+    return rows.map((r) => r.messageId);
+  }
+
+  /**
+   * Finds trashed messages with active Cloudinary/cloud-backed attachments where
+   * no participant holds a non-trashed state, including asset cross-reference counts.
+   */
+  async findMessagesEligibleForAttachmentCleanup(options: {
+    messageIds?: bigint[];
+    cutoffDate?: Date;
+  } = {}) {
+    const userStateSome: { isTrashed: true; trashedAt?: { lte: Date } } = {
+      isTrashed: true,
+    };
+    if (options.cutoffDate) {
+      userStateSome.trashedAt = { lte: options.cutoffDate };
+    }
+
+    return prisma.mailMessage.findMany({
+      where: {
+        ...(options.messageIds && options.messageIds.length > 0
+          ? { id: { in: options.messageIds } }
+          : {}),
+        attachments: {
+          some: {
+            asset: {
+              cloudDeletedAt: null,
+            },
+          },
+        },
+        userStates: {
+          some: userStateSome,
+          none: { isTrashed: false },
+        },
+      },
+      select: {
+        id: true,
+        userStates: {
+          select: {
+            userId: true,
+            isTrashed: true,
+            trashedAt: true,
+          },
+        },
+        attachments: {
+          where: {
+            asset: {
+              cloudDeletedAt: null,
+            },
+          },
+          include: {
+            asset: {
+              include: {
+                _count: {
+                  select: {
+                    mailDraftAttachments: true,
+                    chatAttachments: true,
+                    driveFiles: true,
+                    driveFileVersions: true,
+                    calendarAttachments: true,
+                    meetingRecordings: true,
+                    userProfileImages: true,
+                    conversationImages: true,
+                  },
+                },
+                mailAttachments: {
+                  select: {
+                    messageId: true,
+                    message: {
+                      select: {
+                        userStates: {
+                          select: { isTrashed: true },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  /**
+   * Marks FileAsset records as cloud-deleted and clears their remote secureUrl.
+   */
+  async markAssetsCloudDeleted(assetIds: bigint[]) {
+    if (assetIds.length === 0) return { count: 0 };
+    return prisma.fileAsset.updateMany({
+      where: {
+        id: { in: assetIds },
+        cloudDeletedAt: null,
+      },
+      data: {
+        cloudDeletedAt: new Date(),
+        secureUrl: null,
+      },
     });
   }
 }

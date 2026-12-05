@@ -131,12 +131,13 @@ export const DriveItemCard: React.FC<DriveItemCardProps> = ({
 
       {/* Middle Preview Box */}
       <div className="w-full h-32 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-100 dark:border-slate-800 flex items-center justify-center overflow-hidden mb-3">
-        {!isFolder && isImage ? (
+        {!isFolder && isImage && !item.deletedAt ? (
           <DriveThumbnail
             fileId={item.id}
             alt={item.name}
             width={320}
             height={200}
+            version={`${(item as any).currentVersion ?? ""}:${item.updatedAt}`}
             className="w-full h-full object-cover rounded-xl transition-transform group-hover:scale-105"
             fallback={
               <div className="flex flex-col items-center gap-1.5 text-slate-400">

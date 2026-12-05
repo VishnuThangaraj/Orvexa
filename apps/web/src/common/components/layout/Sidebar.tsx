@@ -10,6 +10,8 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useAuth } from "@/modules/auth/hooks/use-auth.hooks";
+import { useMailCounts } from "@/modules/mail/hooks/use-mail.counts";
+import { useChatUnreadCount } from "@/modules/chat/hooks/use-conversations";
 import { cn } from "@/lib/utils";
 
 export interface SidebarProps {
@@ -41,12 +43,28 @@ const adminNavItems: NavRailItem[] = [
   { id: "admin", label: "Admin", to: "/admin", icon: ShieldCheck },
 ];
 
+const formatBadgeCount = (count: number): number | string | undefined => {
+  if (count <= 0) return undefined;
+  return count > 99 ? "99+" : count;
+};
+
 export const Sidebar: React.FC<SidebarProps> = ({ className = "" }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
   const isAdmin = user?.role === "ADMIN";
   const [selectedNonRouteTab, setSelectedNonRouteTab] = useState<string | null>(null);
+
+  const { data: mailCounts } = useMailCounts();
+  const isChatRoute =
+    location.pathname === "/chat" || location.pathname.startsWith("/chat/");
+  const unreadChatCount = useChatUnreadCount({ syncRealtime: !isChatRoute });
+  const unreadMailCount = mailCounts?.inboxUnread ?? 0;
+
+  const unreadCountsById: Record<string, number> = {
+    mail: unreadMailCount,
+    chat: unreadChatCount,
+  };
 
   const handleItemClick = (item: NavRailItem) => {
     if (item.to) {
@@ -70,13 +88,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ className = "" }) => {
   const renderItem = (item: NavRailItem) => {
     const Icon = item.icon;
     const isActive = isItemActive(item);
+    const rawUnreadCount = unreadCountsById[item.id] ?? 0;
+    const badge = item.badge ?? formatBadgeCount(rawUnreadCount);
+    const accessibleLabel =
+      rawUnreadCount > 0 ? `${item.label} (${rawUnreadCount} unread)` : item.label;
 
     return (
       <button
         key={item.id}
         type="button"
         onClick={() => handleItemClick(item)}
-        title={item.label}
+        title={accessibleLabel}
+        aria-label={accessibleLabel}
         className="group flex flex-col items-center justify-center w-full py-1 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0b57d0]/40 rounded-xl transition-all"
       >
         {/* Pill capsule with icon and optional badge */}
@@ -94,9 +117,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ className = "" }) => {
             className="shrink-0 transition-transform group-hover:scale-105"
           />
 
-          {item.badge !== undefined && (
+          {badge !== undefined && (
             <span className="absolute -top-1 -right-0.5 bg-[#ea4335] text-white text-[10px] font-bold rounded-full min-w-4 h-4 px-1 flex items-center justify-center leading-none shadow-xs pointer-events-none">
-              {item.badge}
+              {badge}
             </span>
           )}
         </div>

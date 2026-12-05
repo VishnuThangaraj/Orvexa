@@ -353,7 +353,7 @@ export const useChatSync = () => {
           const notif = new Notification(
             message.sender?.fullName || conv?.name || "New chat message",
             {
-              body: message.content,
+              body: message.content || (message.attachments?.length ? "Sent an attachment" : ""),
               icon: message.sender?.profileImage?.secureUrl || "/favicon.ico",
               tag: `chat-${conversationId}`,
             },

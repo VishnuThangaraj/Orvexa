@@ -1,4 +1,5 @@
 import React, { useState, useRef } from "react";
+import axios from "axios";
 import {
   Reply,
   Forward,
@@ -72,6 +73,7 @@ export const MailInlineReplyComposer: React.FC<MailInlineReplyComposerProps> = (
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const isBusy = isSending || isUploading;
 
   const handleModeChange = (newMode: "reply" | "replyAll" | "forward") => {
     setMode(newMode);
@@ -121,12 +123,12 @@ export const MailInlineReplyComposer: React.FC<MailInlineReplyComposerProps> = (
   };
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      setSelectedFiles((prev) => [
-        ...prev,
-        ...Array.from(e.target.files as FileList),
-      ]);
+    if (isBusy) return;
+    const files = Array.from(e.target.files ?? []);
+    if (files.length > 0) {
+      setSelectedFiles((prev) => [...prev, ...files]);
     }
+    e.target.value = "";
   };
 
   const handleRemoveFile = (index: number) => {
@@ -134,7 +136,13 @@ export const MailInlineReplyComposer: React.FC<MailInlineReplyComposerProps> = (
   };
 
   const handleSend = async () => {
-    if (toRecipients.length === 0) {
+    if (isBusy) return;
+
+    const finalTo = [...toRecipients];
+    if (newToInput.trim() && !finalTo.includes(newToInput.trim())) {
+      finalTo.push(newToInput.trim());
+    }
+    if (finalTo.length === 0) {
       setErrorMessage("Please specify at least one recipient");
       return;
     }
@@ -144,6 +152,16 @@ export const MailInlineReplyComposer: React.FC<MailInlineReplyComposerProps> = (
       return;
     }
 
+    const finalCc = [...ccRecipients];
+    if (newCcInput.trim() && !finalCc.includes(newCcInput.trim())) {
+      finalCc.push(newCcInput.trim());
+    }
+
+    setToRecipients(finalTo);
+    setNewToInput("");
+    setCcRecipients(finalCc);
+    setNewCcInput("");
+    setShowModeDropdown(false);
     setIsSending(true);
     setErrorMessage(null);
 
@@ -165,11 +183,11 @@ export const MailInlineReplyComposer: React.FC<MailInlineReplyComposerProps> = (
       }
 
       // Automatically ensure recipients have access to any attached Drive files
-      if (selectedDriveFiles.length > 0 && toRecipients.length > 0) {
+      if (selectedDriveFiles.length > 0 && finalTo.length > 0) {
         for (const df of selectedDriveFiles) {
           try {
             await driveApi.batchShareRecipients(df.id, {
-              recipientEmails: toRecipients,
+              recipientEmails: finalTo,
               role: "VIEWER",
             });
           } catch (shareErr) {
@@ -184,8 +202,8 @@ export const MailInlineReplyComposer: React.FC<MailInlineReplyComposerProps> = (
         : `${subjectPrefix}${message.subject}`;
 
       await mailApi.sendReply({
-        to: toRecipients,
-        cc: ccRecipients.length > 0 ? ccRecipients : undefined,
+        to: finalTo,
+        cc: finalCc.length > 0 ? finalCc : undefined,
         subject: cleanSubject,
         body: bodyText,
         parentMessageId: message.id,
@@ -196,9 +214,12 @@ export const MailInlineReplyComposer: React.FC<MailInlineReplyComposerProps> = (
       onSent();
     } catch (err) {
       console.error("Failed to send reply:", err);
-      setErrorMessage(
-        err instanceof Error ? err.message : "Failed to send message",
-      );
+      const errMsg = axios.isAxiosError(err)
+        ? err.response?.data?.message || err.message
+        : err instanceof Error
+          ? err.message
+          : "Failed to send message";
+      setErrorMessage(errMsg);
     } finally {
       setIsSending(false);
       setIsUploading(false);
@@ -218,8 +239,9 @@ export const MailInlineReplyComposer: React.FC<MailInlineReplyComposerProps> = (
         <div className="relative">
           <button
             type="button"
+            disabled={isBusy}
             onClick={() => setShowModeDropdown((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-white dark:bg-[#303134] border border-[#dadce0] dark:border-[#444746] text-[#1f1f1f] dark:text-[#e3e3e3] hover:bg-[#f2f6fc] dark:hover:bg-[#3c4043] cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-white dark:bg-[#303134] border border-[#dadce0] dark:border-[#444746] text-[#1f1f1f] dark:text-[#e3e3e3] hover:bg-[#f2f6fc] dark:hover:bg-[#3c4043] cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {mode === "forward" ? (
               <Forward className="size-3.5 text-[#444746] dark:text-[#c4c7c5]" />
@@ -236,7 +258,7 @@ export const MailInlineReplyComposer: React.FC<MailInlineReplyComposerProps> = (
             <ChevronDown className="size-3 text-[#747775] dark:text-[#9aa0a6]" />
           </button>
 
-          {showModeDropdown && (
+          {showModeDropdown && !isBusy && (
             <div className="absolute left-0 top-8 z-30 w-36 bg-white dark:bg-[#282a2c] border border-[#e1e3e1] dark:border-[#3c4043] rounded-xl shadow-lg py-1 text-xs text-[#1f1f1f] dark:text-[#e3e3e3]">
               <button
                 type="button"
@@ -276,8 +298,9 @@ export const MailInlineReplyComposer: React.FC<MailInlineReplyComposerProps> = (
               <span>{email}</span>
               <button
                 type="button"
+                disabled={isBusy}
                 onClick={() => handleRemoveRecipient("TO", email)}
-                className="hover:text-[#d93025] cursor-pointer"
+                className="hover:text-[#d93025] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <X className="size-3" />
               </button>
@@ -287,6 +310,7 @@ export const MailInlineReplyComposer: React.FC<MailInlineReplyComposerProps> = (
           <input
             type="text"
             value={newToInput}
+            disabled={isBusy}
             onChange={(e) => setNewToInput(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === ",") {
@@ -294,16 +318,19 @@ export const MailInlineReplyComposer: React.FC<MailInlineReplyComposerProps> = (
                 handleAddRecipient("TO", newToInput);
               }
             }}
-            onBlur={() => handleAddRecipient("TO", newToInput)}
+            onBlur={() => {
+              if (!isBusy) handleAddRecipient("TO", newToInput);
+            }}
             placeholder={toRecipients.length === 0 ? "Add recipients..." : ""}
-            className="flex-1 min-w-[120px] bg-transparent text-xs text-[#1f1f1f] dark:text-[#e3e3e3] outline-none placeholder:text-[#747775] dark:placeholder:text-[#8e918f]"
+            className="flex-1 min-w-[120px] bg-transparent text-xs text-[#1f1f1f] dark:text-[#e3e3e3] outline-none placeholder:text-[#747775] dark:placeholder:text-[#8e918f] disabled:opacity-70 disabled:cursor-not-allowed"
           />
 
           {!showCc && (
             <button
               type="button"
+              disabled={isBusy}
               onClick={() => setShowCc(true)}
-              className="text-xs text-[#5e5e5e] hover:text-[#1f1f1f] dark:text-[#9aa0a6] dark:hover:text-[#e3e3e3] font-medium cursor-pointer ml-auto"
+              className="text-xs text-[#5e5e5e] hover:text-[#1f1f1f] dark:text-[#9aa0a6] dark:hover:text-[#e3e3e3] font-medium cursor-pointer ml-auto disabled:opacity-40 disabled:cursor-not-allowed"
             >
               Cc
             </button>
@@ -325,8 +352,9 @@ export const MailInlineReplyComposer: React.FC<MailInlineReplyComposerProps> = (
               <span>{email}</span>
               <button
                 type="button"
+                disabled={isBusy}
                 onClick={() => handleRemoveRecipient("CC", email)}
-                className="hover:text-[#d93025] cursor-pointer"
+                className="hover:text-[#d93025] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <X className="size-3" />
               </button>
@@ -335,6 +363,7 @@ export const MailInlineReplyComposer: React.FC<MailInlineReplyComposerProps> = (
           <input
             type="text"
             value={newCcInput}
+            disabled={isBusy}
             onChange={(e) => setNewCcInput(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === ",") {
@@ -342,9 +371,11 @@ export const MailInlineReplyComposer: React.FC<MailInlineReplyComposerProps> = (
                 handleAddRecipient("CC", newCcInput);
               }
             }}
-            onBlur={() => handleAddRecipient("CC", newCcInput)}
+            onBlur={() => {
+              if (!isBusy) handleAddRecipient("CC", newCcInput);
+            }}
             placeholder="Add Cc recipients..."
-            className="flex-1 min-w-[120px] bg-transparent text-xs text-[#1f1f1f] dark:text-[#e3e3e3] outline-none placeholder:text-[#747775] dark:placeholder:text-[#8e918f]"
+            className="flex-1 min-w-[120px] bg-transparent text-xs text-[#1f1f1f] dark:text-[#e3e3e3] outline-none placeholder:text-[#747775] dark:placeholder:text-[#8e918f] disabled:opacity-70 disabled:cursor-not-allowed"
           />
         </div>
       )}
@@ -355,9 +386,10 @@ export const MailInlineReplyComposer: React.FC<MailInlineReplyComposerProps> = (
           rows={6}
           autoFocus
           value={bodyText}
+          disabled={isBusy}
           onChange={(e) => setBodyText(e.target.value)}
           placeholder="Type your reply here..."
-          className="w-full resize-y bg-transparent text-[14px] text-[#1f1f1f] dark:text-[#e3e3e3] outline-none placeholder:text-[#747775] dark:placeholder:text-[#8e918f] font-sans leading-relaxed min-h-[120px]"
+          className="w-full resize-y bg-transparent text-[14px] text-[#1f1f1f] dark:text-[#e3e3e3] outline-none placeholder:text-[#747775] dark:placeholder:text-[#8e918f] font-sans leading-relaxed min-h-[120px] disabled:opacity-70 disabled:cursor-not-allowed"
         />
 
         {/* Selected File Chips (if any) */}
@@ -377,8 +409,9 @@ export const MailInlineReplyComposer: React.FC<MailInlineReplyComposerProps> = (
                 </span>
                 <button
                   type="button"
+                  disabled={isBusy}
                   onClick={() => handleRemoveFile(idx)}
-                  className="p-0.5 hover:text-[#d93025] cursor-pointer ml-1"
+                  className="p-0.5 hover:text-[#d93025] cursor-pointer ml-1 disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <X className="size-3" />
                 </button>
@@ -399,12 +432,13 @@ export const MailInlineReplyComposer: React.FC<MailInlineReplyComposerProps> = (
                 </span>
                 <button
                   type="button"
+                  disabled={isBusy}
                   onClick={() =>
                     setSelectedDriveFiles((prev) =>
                       prev.filter((_, i) => i !== idx),
                     )
                   }
-                  className="p-0.5 hover:text-[#d93025] cursor-pointer ml-1"
+                  className="p-0.5 hover:text-[#d93025] cursor-pointer ml-1 disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <X className="size-3" />
                 </button>
@@ -429,8 +463,8 @@ export const MailInlineReplyComposer: React.FC<MailInlineReplyComposerProps> = (
           <button
             type="button"
             onClick={handleSend}
-            disabled={isSending || isUploading}
-            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#0b57d0] hover:bg-[#0842a0] dark:bg-[#a8c7fa] dark:hover:bg-[#8ab4f8] dark:text-[#062e6f] disabled:opacity-50 text-white text-xs font-medium cursor-pointer transition-all shadow-xs active:scale-98"
+            disabled={isBusy}
+            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#0b57d0] hover:bg-[#0842a0] dark:bg-[#a8c7fa] dark:hover:bg-[#8ab4f8] dark:text-[#062e6f] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-medium cursor-pointer transition-all shadow-xs active:scale-98"
           >
             <Send className="size-3.5" />
             <span>
@@ -446,6 +480,7 @@ export const MailInlineReplyComposer: React.FC<MailInlineReplyComposerProps> = (
           <input
             type="file"
             multiple
+            disabled={isBusy}
             ref={fileInputRef}
             onChange={handleFileSelect}
             className="hidden"
@@ -454,10 +489,11 @@ export const MailInlineReplyComposer: React.FC<MailInlineReplyComposerProps> = (
           {/* Attach File Button */}
           <button
             type="button"
+            disabled={isBusy}
             onClick={() => fileInputRef.current?.click()}
             title="Attach files"
             aria-label="Attach files"
-            className="p-2 rounded-full hover:bg-black/8 dark:hover:bg-white/10 text-[#444746] dark:text-[#c4c7c5] transition-colors cursor-pointer"
+            className="p-2 rounded-full hover:bg-black/8 dark:hover:bg-white/10 text-[#444746] dark:text-[#c4c7c5] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Paperclip className="size-4" />
           </button>
@@ -465,10 +501,11 @@ export const MailInlineReplyComposer: React.FC<MailInlineReplyComposerProps> = (
           {/* Insert from Google Drive */}
           <button
             type="button"
+            disabled={isBusy}
             onClick={() => setIsDrivePickerOpen(true)}
             title="Insert files using Drive"
             aria-label="Insert files using Drive"
-            className="p-2 rounded-full hover:bg-black/8 dark:hover:bg-white/10 text-[#444746] dark:text-[#c4c7c5] transition-colors cursor-pointer"
+            className="p-2 rounded-full hover:bg-black/8 dark:hover:bg-white/10 text-[#444746] dark:text-[#c4c7c5] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <HardDrive className="size-4 text-[#0b57d0] dark:text-[#a8c7fa]" />
           </button>
@@ -476,10 +513,11 @@ export const MailInlineReplyComposer: React.FC<MailInlineReplyComposerProps> = (
           {/* Quick Emoji Insert */}
           <button
             type="button"
+            disabled={isBusy}
             onClick={() => setBodyText((prev) => `${prev} 😊`)}
             title="Insert emoji"
             aria-label="Insert emoji"
-            className="p-2 rounded-full hover:bg-black/8 dark:hover:bg-white/10 text-[#444746] dark:text-[#c4c7c5] transition-colors cursor-pointer"
+            className="p-2 rounded-full hover:bg-black/8 dark:hover:bg-white/10 text-[#444746] dark:text-[#c4c7c5] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Smile className="size-4" />
           </button>
@@ -489,10 +527,11 @@ export const MailInlineReplyComposer: React.FC<MailInlineReplyComposerProps> = (
         <div>
           <button
             type="button"
+            disabled={isBusy}
             onClick={onCancel}
             title="Discard draft"
             aria-label="Discard draft"
-            className="p-2 rounded-full hover:bg-black/8 dark:hover:bg-white/10 text-[#444746] dark:text-[#c4c7c5] hover:text-[#d93025] dark:hover:text-[#f28b82] transition-colors cursor-pointer"
+            className="p-2 rounded-full hover:bg-black/8 dark:hover:bg-white/10 text-[#444746] dark:text-[#c4c7c5] hover:text-[#d93025] dark:hover:text-[#f28b82] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Trash2 className="size-4" />
           </button>
@@ -501,9 +540,10 @@ export const MailInlineReplyComposer: React.FC<MailInlineReplyComposerProps> = (
 
       {/* Orvexa Drive Picker Modal */}
       <DrivePickerModal
-        isOpen={isDrivePickerOpen}
+        isOpen={isDrivePickerOpen && !isBusy}
         onClose={() => setIsDrivePickerOpen(false)}
         onSelect={(selected, insertMode) => {
+          if (isBusy) return;
           if (insertMode === "link") {
             const links = selected
               .map(

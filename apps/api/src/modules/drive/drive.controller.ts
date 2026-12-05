@@ -330,10 +330,14 @@ export class DriveController {
       if (result.status === 206) {
         res.status(206);
         res.setHeader("Content-Range", result.contentRange!);
-        res.setHeader("Content-Length", result.contentLength);
+        if (result.contentLength !== undefined) {
+          res.setHeader("Content-Length", result.contentLength);
+        }
       } else {
         res.status(200);
-        res.setHeader("Content-Length", result.contentLength);
+        if (result.contentLength !== undefined && result.contentLength >= 0) {
+          res.setHeader("Content-Length", result.contentLength);
+        }
       }
 
       result.stream.on("error", (streamErr) => {

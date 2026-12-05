@@ -1,5 +1,9 @@
+import { useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { chatApi } from "../api/chat.api";
+import { useAuthStore } from "@/modules/auth/store/auth.store";
+import { useSocket } from "./use-socket";
+import { countUnreadConversations } from "../utils/chat.utils";
 import type {
   FetchConversationsOptions,
   CreateDirectConversationPayload,
@@ -19,11 +23,62 @@ export const CHAT_QUERY_KEYS = {
 };
 
 export const useConversations = (options?: FetchConversationsOptions) => {
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+
   return useQuery({
     queryKey: [...CHAT_QUERY_KEYS.conversations, options],
     queryFn: () => chatApi.getConversations(options),
+    enabled: isAuthenticated,
     staleTime: 1000 * 30, // 30 seconds
   });
+};
+
+/**
+ * Returns the total number of unread (non-archived) conversations for the current user,
+ * keeping the shared conversations query synchronized via socket events and fallback polling.
+ */
+export const useChatUnreadCount = (options?: {
+  syncRealtime?: boolean;
+}): number => {
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const currentUserId = useAuthStore((state) => state.user?.id);
+  const queryClient = useQueryClient();
+  const { subscribe, isConnected } = useSocket();
+  const syncRealtime = options?.syncRealtime ?? true;
+
+  const { data } = useQuery({
+    queryKey: [...CHAT_QUERY_KEYS.conversations, undefined],
+    queryFn: () => chatApi.getConversations(undefined),
+    enabled: isAuthenticated,
+    staleTime: 1000 * 30,
+    refetchInterval: 30_000,
+  });
+
+  useEffect(() => {
+    if (!isAuthenticated || !isConnected || !syncRealtime) return;
+
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleRefresh = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        void queryClient.invalidateQueries({
+          queryKey: CHAT_QUERY_KEYS.conversations,
+        });
+      }, 300);
+    };
+
+    const unsubMsg = subscribe("message:received", scheduleRefresh);
+    const unsubReceipt = subscribe("message:read_receipt", scheduleRefresh);
+
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsubMsg();
+      unsubReceipt();
+    };
+  }, [isAuthenticated, isConnected, syncRealtime, queryClient, subscribe]);
+
+  if (!data?.conversations || !currentUserId) return 0;
+  return countUnreadConversations(data.conversations, currentUserId);
 };
 
 export const useConversationDetails = (id: string | null) => {

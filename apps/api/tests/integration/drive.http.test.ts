@@ -160,4 +160,57 @@ describe("Drive HTTP Upload, Stream Preview, Thumbnail & Download Integration Te
     assert.strictEqual(meta.width, 40);
     assert.strictEqual(meta.height, 40);
   });
+
+  it("should serve SVG thumbnails and pass through browser-renderable unsupported sharp formats without 500", async () => {
+    const svgBytes = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#1a73e8"/></svg>',
+    );
+    const icoBytes = Buffer.from([0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x01, 0x01, 0x00, 0x00]);
+
+    const form = new FormData();
+    form.append(
+      "files",
+      new Blob([new Uint8Array(svgBytes)], { type: "image/svg+xml" }),
+      "vector.svg",
+    );
+    form.append(
+      "files",
+      new Blob([new Uint8Array(icoBytes)], { type: "image/x-icon" }),
+      "favicon.ico",
+    );
+
+    const uploadRes = await fetch(`${baseUrl}/drive/upload`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: form,
+    });
+    assert.strictEqual(uploadRes.status, 201);
+    const uploadBody = (await uploadRes.json()) as {
+      data: Array<{ id: string; name: string }>;
+    };
+    const svgId = uploadBody.data[0].id;
+    const icoId = uploadBody.data[1].id;
+
+    const svgThumb = await fetch(`${baseUrl}/drive/files/${svgId}/thumbnail?width=64&height=64`, {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        Origin: allowedOrigin,
+      },
+    });
+    assert.strictEqual(svgThumb.status, 200);
+    assert.strictEqual(svgThumb.headers.get("content-type"), "image/svg+xml");
+    assert.deepStrictEqual(Buffer.from(await svgThumb.arrayBuffer()), svgBytes);
+
+    const icoThumb = await fetch(`${baseUrl}/drive/files/${icoId}/thumbnail?width=64&height=64`, {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        Origin: allowedOrigin,
+      },
+    });
+    assert.strictEqual(icoThumb.status, 200);
+    assert.match(icoThumb.headers.get("content-type") || "", /^image\//);
+    assert.deepStrictEqual(Buffer.from(await icoThumb.arrayBuffer()), icoBytes);
+  });
 });

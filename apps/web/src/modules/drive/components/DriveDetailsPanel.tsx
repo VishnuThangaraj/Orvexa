@@ -140,12 +140,13 @@ export const DriveDetailsPanel: React.FC<DriveDetailsPanelProps> = ({
                     }}
                     className="fill-opacity-20"
                   />
-                ) : typeInfo?.category === "image" ? (
+                ) : typeInfo?.category === "image" && !targetItem.deletedAt ? (
                   <DriveThumbnail
                     fileId={targetItem.id}
                     alt={targetItem.name}
                     width={320}
                     height={200}
+                    version={`${(targetItem as any).currentVersion ?? ""}:${targetItem.updatedAt}`}
                     className="w-full h-full object-cover"
                     fallback={
                       <div className="flex flex-col items-center gap-1.5 text-slate-400">

@@ -68,7 +68,7 @@ export const DrivePreviewModal: React.FC = () => {
   }, [previewFile, navigatePreview, setPreviewFile]);
 
   const previewKey = previewFile
-    ? `${previewFile.id}:${previewFile.currentVersion}:${previewLinkToken ?? ""}`
+    ? `${previewFile.id}:${previewFile.currentVersion ?? ""}:${previewLinkToken ?? ""}`
     : "";
 
   // Load authenticated text or binary blob preview when previewFile changes
@@ -124,6 +124,7 @@ export const DrivePreviewModal: React.FC = () => {
         .fetchFileStreamBlob(previewFile.id, {
           token: previewLinkToken ?? undefined,
           mimeType: previewFile.asset?.mimeType,
+          filename: previewFile.name,
           signal: controller.signal,
         })
         .then(({ url }) => {
@@ -155,6 +156,11 @@ export const DrivePreviewModal: React.FC = () => {
       if (objectUrlToRevoke) {
         window.URL.revokeObjectURL(objectUrlToRevoke);
       }
+      setLoadState((prev) =>
+        prev.key === previewKey
+          ? { key: "", textContent: null, blobUrl: null, error: null }
+          : prev,
+      );
     };
   }, [previewFile, previewLinkToken, previewKey]);
 
@@ -209,6 +215,7 @@ export const DrivePreviewModal: React.FC = () => {
       const { url } = await driveApi.fetchFileStreamBlob(previewFile.id, {
         token: previewLinkToken ?? undefined,
         mimeType: previewFile.asset?.mimeType,
+        filename: previewFile.name,
       });
       window.open(url, "_blank", "noopener,noreferrer");
       window.setTimeout(() => {
@@ -308,8 +315,21 @@ export const DrivePreviewModal: React.FC = () => {
         return (
           <div className="flex items-center justify-center w-full h-full p-4">
             <img
+              key={previewBlobUrl!}
               src={previewBlobUrl!}
               alt={previewFile.name}
+              onError={() =>
+                setLoadState((prev) =>
+                  prev.key === previewKey
+                    ? {
+                        key: previewKey,
+                        textContent: null,
+                        blobUrl: null,
+                        error: "This image format cannot be previewed in your browser.",
+                      }
+                    : prev,
+                )
+              }
               className="max-w-full max-h-[85vh] object-contain rounded-lg shadow-2xl"
             />
           </div>

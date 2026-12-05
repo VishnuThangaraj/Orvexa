@@ -354,7 +354,7 @@ export const ConversationThreadPane: React.FC<ConversationThreadPaneProps> = ({
             <Pin size={13} className="text-[#0b57d0] fill-[#0b57d0] shrink-0" />
             <span className="font-semibold shrink-0">Pinned message:</span>
             <span className="truncate flex-1 text-slate-700 dark:text-slate-300">
-              {pinnedMessages[0]?.message?.content}
+              {pinnedMessages[0]?.message?.content || "Pinned attachment"}
             </span>
             <span className="text-[10px] text-slate-400 shrink-0">
               ({pinnedMessages.length})

@@ -6,6 +6,7 @@ interface DriveThumbnailProps {
   alt: string;
   width?: number;
   height?: number;
+  version?: string | number;
   className?: string;
   fallback: React.ReactNode;
 }
@@ -24,10 +25,11 @@ export const DriveThumbnail: React.FC<DriveThumbnailProps> = ({
   alt,
   width = 320,
   height = 200,
+  version = "",
   className,
   fallback,
 }) => {
-  const requestKey = `${fileId}:${width}:${height}`;
+  const requestKey = `${fileId}:${width}:${height}:${version}`;
   const [state, setState] = useState<ThumbnailState>({
     requestKey: "",
     blobUrl: null,
@@ -63,6 +65,11 @@ export const DriveThumbnail: React.FC<DriveThumbnailProps> = ({
       if (objectUrl) {
         window.URL.revokeObjectURL(objectUrl);
       }
+      setState((prev) =>
+        prev.requestKey === requestKey
+          ? { requestKey: "", blobUrl: null, failed: false }
+          : prev,
+      );
     };
   }, [fileId, width, height, requestKey]);
 
@@ -75,6 +82,7 @@ export const DriveThumbnail: React.FC<DriveThumbnailProps> = ({
 
   return (
     <img
+      key={activeUrl}
       src={activeUrl}
       alt={alt}
       onError={() => setState({ requestKey, blobUrl: null, failed: true })}

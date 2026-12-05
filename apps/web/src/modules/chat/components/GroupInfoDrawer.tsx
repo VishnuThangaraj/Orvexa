@@ -238,7 +238,7 @@ export const GroupInfoDrawer: React.FC = () => {
                   key={item.id}
                   className="p-2.5 rounded-xl bg-[#eaf1fb] dark:bg-[#004a77]/30 border border-[#c2e7ff] dark:border-[#004a77] text-slate-700 dark:text-slate-300"
                 >
-                  <p className="truncate font-medium">{item.message?.content}</p>
+                  <p className="truncate font-medium">{item.message?.content || "Attachment"}</p>
                   <span className="text-[10px] text-slate-400">
                     By {item.pinnedByUser?.fullName}
                   </span>

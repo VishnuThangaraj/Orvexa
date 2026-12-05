@@ -1,6 +1,10 @@
 import AppError from "../../common/errors/AppError.js";
 import MailRepository from "./mail.repository.js";
 import { uploadBufferToCloudinary } from "../../infrastructure/cloudinary/cloudinary.service.js";
+import {
+  cancelScheduledMailAttachmentDeletion,
+  scheduleMailAttachmentDeletion,
+} from "./mail.worker.js";
 import type {
   AttachmentInput,
   BatchUpdateLabelsData,
@@ -262,8 +266,15 @@ class MailService {
 
     const uploadedAssets = await Promise.all(
       files.map(async (file) => {
+        if (!file.buffer || file.buffer.length === 0) {
+          throw new AppError(
+            `Cannot attach empty file '${file.originalname || "attachment"}'`,
+            400,
+          );
+        }
+
         const mimeType = file.mimetype || "application/octet-stream";
-        const resourceType = this.inferResourceType(mimeType);
+        let resourceType = this.inferResourceType(mimeType);
         const cloudinaryResType =
           resourceType === "IMAGE"
             ? "image"
@@ -271,11 +282,26 @@ class MailService {
               ? "video"
               : "raw";
 
-        const uploadResult = await uploadBufferToCloudinary(file.buffer, {
-          folder: "orvexa/mail/attachments",
-          resource_type: cloudinaryResType,
-          filename_override: file.originalname,
-        });
+        let uploadResult;
+        try {
+          uploadResult = await uploadBufferToCloudinary(file.buffer, {
+            folder: "orvexa/mail/attachments",
+            resource_type: cloudinaryResType,
+            filename_override: file.originalname,
+          });
+        } catch (err) {
+          // Fallback to raw if Cloudinary rejects an exotic/corrupted image under image resource_type
+          if (cloudinaryResType === "image") {
+            resourceType = "RAW";
+            uploadResult = await uploadBufferToCloudinary(file.buffer, {
+              folder: "orvexa/mail/attachments",
+              resource_type: "raw",
+              filename_override: file.originalname,
+            });
+          } else {
+            throw err;
+          }
+        }
 
         const deliveryType =
           uploadResult.type?.toUpperCase() === "UPLOAD"
@@ -288,7 +314,7 @@ class MailService {
           resourceType,
           deliveryType,
           version: uploadResult.version ?? null,
-          format: uploadResult.format ?? null,
+          format: uploadResult.format ? uploadResult.format.slice(0, 20) : null,
           originalFilename: file.originalname || "attachment",
           mimeType,
           bytes: BigInt(uploadResult.bytes || file.size),
@@ -342,6 +368,21 @@ class MailService {
     return true;
   }
 
+  // Format active (non-cloud-deleted) mail attachments for API responses
+  private formatAttachmentList(attachments: any[] = []) {
+    return attachments
+      .filter((a: any) => a?.asset && !a.asset.cloudDeletedAt)
+      .map((a: any) => ({
+        id: a.asset.id.toString(),
+        originalFilename: a.asset.originalFilename,
+        mimeType: a.asset.mimeType,
+        bytes: a.asset.bytes.toString(),
+        resourceType: a.asset.resourceType,
+        format: a.asset.format,
+        secureUrl: a.asset.secureUrl,
+      }));
+  }
+
   // Helper to format MailMessage records into standard FormattedInboxMessage
   private formatMessages(
     userId: bigint,
@@ -369,6 +410,7 @@ class MailService {
       const cleanBody = (msg.body || "").replace(/\s+/g, " ").trim();
       const snippet =
         cleanBody.length > 150 ? `${cleanBody.slice(0, 150)}...` : cleanBody;
+      const formattedAttachments = this.formatAttachmentList(msg.attachments);
 
       return {
         id: msg.id.toString(),
@@ -390,16 +432,8 @@ class MailService {
         isRead: userState?.isRead ?? false,
         readAt: userState?.readAt ?? null,
         isStarred: userState?.isStarred ?? false,
-        hasAttachments: (msg.attachments || []).length > 0,
-        attachments: (msg.attachments || []).map((a: any) => ({
-          id: a.asset.id.toString(),
-          originalFilename: a.asset.originalFilename,
-          mimeType: a.asset.mimeType,
-          bytes: a.asset.bytes.toString(),
-          resourceType: a.asset.resourceType,
-          format: a.asset.format,
-          secureUrl: a.asset.secureUrl,
-        })),
+        hasAttachments: formattedAttachments.length > 0,
+        attachments: formattedAttachments,
         labels: (msg.messageLabels || []).map((ml: any) => ({
           id: ml.label.id.toString(),
           name: ml.label.name,
@@ -739,6 +773,7 @@ class MailService {
         const cleanBody = (msg.body || "").replace(/\s+/g, " ").trim();
         const snippet =
           cleanBody.length > 150 ? `${cleanBody.slice(0, 150)}...` : cleanBody;
+        const formattedAttachments = this.formatAttachmentList(msg.attachments);
 
         return {
           id: msg.id.toString(),
@@ -762,16 +797,8 @@ class MailService {
           isStarred: userState?.isStarred ?? false,
           isArchived: userState?.isArchived ?? false,
           isTrashed: userState?.isTrashed ?? false,
-          hasAttachments: (msg.attachments || []).length > 0,
-          attachments: (msg.attachments || []).map((a: any) => ({
-            id: a.asset.id.toString(),
-            originalFilename: a.asset.originalFilename,
-            mimeType: a.asset.mimeType,
-            bytes: a.asset.bytes.toString(),
-            resourceType: a.asset.resourceType,
-            format: a.asset.format,
-            secureUrl: a.asset.secureUrl,
-          })),
+          hasAttachments: formattedAttachments.length > 0,
+          attachments: formattedAttachments,
           labels: (msg.messageLabels || []).map((ml: any) => ({
             id: ml.label.id.toString(),
             name: ml.label.name,
@@ -816,6 +843,17 @@ class MailService {
       updates,
     );
 
+    if (updates.isTrashed === true) {
+      const hasActiveAttachments = (message.attachments || []).some(
+        (att: any) => att?.asset && att.asset.cloudDeletedAt === null,
+      );
+      if (hasActiveAttachments) {
+        scheduleMailAttachmentDeletion([messageId]);
+      }
+    } else if (updates.isTrashed === false) {
+      cancelScheduledMailAttachmentDeletion([messageId]);
+    }
+
     return {
       messageId: messageId.toString(),
       isRead: updated.isRead,
@@ -842,6 +880,19 @@ class MailService {
       messageIds,
       updates,
     );
+
+    if (updates.isTrashed === true && result.count > 0) {
+      const msgIdsWithAttachments =
+        await this.mailRepository.findTrashedMessageIdsWithAttachments(
+          userId,
+          messageIds,
+        );
+      if (msgIdsWithAttachments.length > 0) {
+        scheduleMailAttachmentDeletion(msgIdsWithAttachments);
+      }
+    } else if (updates.isTrashed === false) {
+      cancelScheduledMailAttachmentDeletion(messageIds);
+    }
 
     return {
       count: result.count,

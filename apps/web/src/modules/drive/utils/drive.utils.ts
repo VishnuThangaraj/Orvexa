@@ -45,16 +45,87 @@ export interface FileTypeInfo {
   bgLight: string;
 }
 
+const IMAGE_EXTENSIONS = new Set([
+  "png",
+  "jpg",
+  "jpeg",
+  "gif",
+  "webp",
+  "svg",
+  "bmp",
+  "ico",
+  "avif",
+  "apng",
+  "tif",
+  "tiff",
+  "heic",
+  "heif",
+]);
+
+const EXTENSION_MIME_MAP: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  svg: "image/svg+xml",
+  bmp: "image/bmp",
+  ico: "image/x-icon",
+  avif: "image/avif",
+  apng: "image/apng",
+  tif: "image/tiff",
+  tiff: "image/tiff",
+  heic: "image/heic",
+  heif: "image/heif",
+  pdf: "application/pdf",
+};
+
+export function inferMimeTypeFromFilename(filename?: string): string | null {
+  const ext = filename?.split(".").pop()?.toLowerCase();
+  if (!ext) return null;
+  return EXTENSION_MIME_MAP[ext] ?? null;
+}
+
 export function getFileTypeInfo(mimeType?: string | null, filename?: string): FileTypeInfo {
-  if (!mimeType) {
-    const ext = filename?.split(".").pop()?.toLowerCase();
-    if (ext === "pdf") return { category: "pdf", label: "PDF Document", color: "text-red-500", bgLight: "bg-red-50 dark:bg-red-950/40" };
-    if (["zip", "rar", "tar", "gz", "7z"].includes(ext || ""))
+  const normalizedMime = mimeType?.trim().toLowerCase();
+  const isGenericMime =
+    !normalizedMime ||
+    normalizedMime === "application/octet-stream" ||
+    normalizedMime === "binary/octet-stream";
+
+  if (isGenericMime) {
+    const ext = filename?.split(".").pop()?.toLowerCase() || "";
+    if (IMAGE_EXTENSIONS.has(ext)) {
+      return { category: "image", label: "Image", color: "text-red-500", bgLight: "bg-red-50 dark:bg-red-950/40" };
+    }
+    if (["mp4", "webm", "mov", "mkv", "avi", "m4v"].includes(ext)) {
+      return { category: "video", label: "Video", color: "text-cyan-500", bgLight: "bg-cyan-50 dark:bg-cyan-950/40" };
+    }
+    if (["mp3", "wav", "flac", "aac", "m4a", "opus", "ogg"].includes(ext)) {
+      return { category: "audio", label: "Audio", color: "text-amber-500", bgLight: "bg-amber-50 dark:bg-amber-950/40" };
+    }
+    if (ext === "pdf") {
+      return { category: "pdf", label: "PDF Document", color: "text-red-500", bgLight: "bg-red-50 dark:bg-red-950/40" };
+    }
+    if (["doc", "docx", "odt", "rtf"].includes(ext)) {
+      return { category: "document", label: "Word Document", color: "text-blue-600", bgLight: "bg-blue-50 dark:bg-blue-950/40" };
+    }
+    if (["xls", "xlsx", "csv", "ods"].includes(ext)) {
+      return { category: "document", label: "Spreadsheet", color: "text-emerald-600", bgLight: "bg-emerald-50 dark:bg-emerald-950/40" };
+    }
+    if (["ppt", "pptx", "odp"].includes(ext)) {
+      return { category: "document", label: "Presentation", color: "text-orange-500", bgLight: "bg-orange-50 dark:bg-orange-950/40" };
+    }
+    if (["txt", "md", "json", "js", "ts", "tsx", "jsx", "css", "html", "xml", "sql", "yml", "yaml", "sh", "py"].includes(ext)) {
+      return { category: "code", label: "Text / Code", color: "text-indigo-500", bgLight: "bg-indigo-50 dark:bg-indigo-950/40" };
+    }
+    if (["zip", "rar", "tar", "gz", "7z"].includes(ext)) {
       return { category: "archive", label: "ZIP Archive", color: "text-amber-500", bgLight: "bg-amber-50 dark:bg-amber-950/40" };
+    }
     return { category: "file", label: "File", color: "text-slate-500", bgLight: "bg-slate-50 dark:bg-slate-900/40" };
   }
 
-  const mime = mimeType.toLowerCase();
+  const mime = normalizedMime;
 
   if (mime.startsWith("image/")) {
     return { category: "image", label: "Image", color: "text-red-500", bgLight: "bg-red-50 dark:bg-red-950/40" };

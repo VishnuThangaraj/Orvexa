@@ -402,7 +402,7 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(({
 
     sendMessage.mutate(
       {
-        content: trimmed || (allAttachmentIds.length > 0 ? "Shared attachments" : ""),
+        content: trimmed,
         clientMessageId,
         parentMessageId: replyingToMessage?.id || null,
         attachmentIds: allAttachmentIds,
@@ -591,7 +591,7 @@ export const MessageInput = forwardRef<MessageInputHandle, MessageInputProps>(({
               Replying to {replyingToMessage.sender?.fullName}:
             </span>
             <span className="text-slate-600 dark:text-slate-300">
-              {replyingToMessage.content}
+              {replyingToMessage.content || "Attachment"}
             </span>
           </div>
           <button

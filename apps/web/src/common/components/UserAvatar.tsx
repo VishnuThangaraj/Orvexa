@@ -76,7 +76,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
           className="w-full h-full object-cover"
         />
       ) : (
-        <span>{initials}</span>
+        <span className="leading-none translate-y-[0.5px]">{initials}</span>
       )}
     </div>
   );

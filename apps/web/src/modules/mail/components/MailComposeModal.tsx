@@ -49,6 +49,7 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
   const [isSending, setIsSending] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const isBusy = isSending || isUploading;
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -105,20 +106,38 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
   };
 
   const handleDiscard = () => {
+    if (isBusy) return;
     resetForm();
     onClose();
   };
 
   const handleSend = async () => {
+    if (isBusy) return;
+
     const finalTo = [...toRecipients];
     if (toInput.trim() && !finalTo.includes(toInput.trim())) {
       finalTo.push(toInput.trim());
+      setToRecipients(finalTo);
+      setToInput("");
+    }
+    const finalCc = [...ccRecipients];
+    if (ccInput.trim() && !finalCc.includes(ccInput.trim())) {
+      finalCc.push(ccInput.trim());
+      setCcRecipients(finalCc);
+      setCcInput("");
+    }
+    const finalBcc = [...bccRecipients];
+    if (bccInput.trim() && !finalBcc.includes(bccInput.trim())) {
+      finalBcc.push(bccInput.trim());
+      setBccRecipients(finalBcc);
+      setBccInput("");
     }
     if (finalTo.length === 0) {
       setErrorMessage("Please specify at least one recipient.");
       return;
     }
 
+    setIsDrivePickerOpen(false);
     setIsSending(true);
     setErrorMessage(null);
 
@@ -154,8 +173,8 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
 
       await mailApi.sendReply({
         to: finalTo,
-        cc: ccRecipients.length > 0 ? ccRecipients : undefined,
-        bcc: bccRecipients.length > 0 ? bccRecipients : undefined,
+        cc: finalCc.length > 0 ? finalCc : undefined,
+        bcc: finalBcc.length > 0 ? finalBcc : undefined,
         subject: subject.trim(),
         body,
         attachmentIds: uploadedAssetIds.length > 0 ? uploadedAssetIds : undefined,
@@ -240,9 +259,10 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
             <button
               type="button"
               onClick={onClose}
+              disabled={isBusy}
               title="Save & close"
               aria-label="Close"
-              className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 transition-colors cursor-pointer"
+              className="p-1.5 rounded-full hover:bg-black/8 dark:hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <X className="size-3.5" />
             </button>
@@ -265,10 +285,11 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
                     <span>{email}</span>
                     <button
                       type="button"
+                      disabled={isBusy}
                       onClick={() =>
                         setToRecipients((prev) => prev.filter((e) => e !== email))
                       }
-                      className="text-[#5e5e5e] hover:text-[#d93025] dark:text-[#9aa0a6] cursor-pointer"
+                      className="text-[#5e5e5e] hover:text-[#d93025] dark:text-[#9aa0a6] cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
                     >
                       <X className="size-3" />
                     </button>
@@ -277,6 +298,7 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
                 <input
                   type="text"
                   value={toInput}
+                  disabled={isBusy}
                   onChange={(e) => setToInput(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === ",") {
@@ -284,16 +306,19 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
                       commitRecipient("TO", toInput);
                     }
                   }}
-                  onBlur={() => commitRecipient("TO", toInput)}
+                  onBlur={() => {
+                    if (!isBusy) commitRecipient("TO", toInput);
+                  }}
                   placeholder={toRecipients.length === 0 ? "Recipients" : ""}
-                  className="flex-1 min-w-30 bg-transparent outline-none text-[#1f1f1f] dark:text-[#e3e3e3] placeholder:text-[#747775] dark:placeholder:text-[#8e918f]"
+                  className="flex-1 min-w-30 bg-transparent outline-none text-[#1f1f1f] dark:text-[#e3e3e3] placeholder:text-[#747775] dark:placeholder:text-[#8e918f] disabled:opacity-70 disabled:cursor-not-allowed"
                 />
                 <div className="flex items-center gap-2 text-xs text-[#5e5e5e] dark:text-[#9aa0a6] ml-auto">
                   {!showCc && (
                     <button
                       type="button"
+                      disabled={isBusy}
                       onClick={() => setShowCc(true)}
-                      className="hover:underline cursor-pointer"
+                      className="hover:underline cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       Cc
                     </button>
@@ -301,8 +326,9 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
                   {!showBcc && (
                     <button
                       type="button"
+                      disabled={isBusy}
                       onClick={() => setShowBcc(true)}
-                      className="hover:underline cursor-pointer"
+                      className="hover:underline cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       Bcc
                     </button>
@@ -323,10 +349,11 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
                       <span>{email}</span>
                       <button
                         type="button"
+                        disabled={isBusy}
                         onClick={() =>
                           setCcRecipients((prev) => prev.filter((e) => e !== email))
                         }
-                        className="text-[#5e5e5e] hover:text-[#d93025] dark:text-[#9aa0a6] cursor-pointer"
+                        className="text-[#5e5e5e] hover:text-[#d93025] dark:text-[#9aa0a6] cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
                       >
                         <X className="size-3" />
                       </button>
@@ -335,6 +362,7 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
                   <input
                     type="text"
                     value={ccInput}
+                    disabled={isBusy}
                     onChange={(e) => setCcInput(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === ",") {
@@ -342,8 +370,10 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
                         commitRecipient("CC", ccInput);
                       }
                     }}
-                    onBlur={() => commitRecipient("CC", ccInput)}
-                    className="flex-1 min-w-30 bg-transparent outline-none text-[#1f1f1f] dark:text-[#e3e3e3]"
+                    onBlur={() => {
+                      if (!isBusy) commitRecipient("CC", ccInput);
+                    }}
+                    className="flex-1 min-w-30 bg-transparent outline-none text-[#1f1f1f] dark:text-[#e3e3e3] disabled:opacity-70 disabled:cursor-not-allowed"
                   />
                 </div>
               )}
@@ -361,10 +391,11 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
                       <span>{email}</span>
                       <button
                         type="button"
+                        disabled={isBusy}
                         onClick={() =>
                           setBccRecipients((prev) => prev.filter((e) => e !== email))
                         }
-                        className="text-[#5e5e5e] hover:text-[#d93025] dark:text-[#9aa0a6] cursor-pointer"
+                        className="text-[#5e5e5e] hover:text-[#d93025] dark:text-[#9aa0a6] cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
                       >
                         <X className="size-3" />
                       </button>
@@ -373,6 +404,7 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
                   <input
                     type="text"
                     value={bccInput}
+                    disabled={isBusy}
                     onChange={(e) => setBccInput(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === ",") {
@@ -380,8 +412,10 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
                         commitRecipient("BCC", bccInput);
                       }
                     }}
-                    onBlur={() => commitRecipient("BCC", bccInput)}
-                    className="flex-1 min-w-30 bg-transparent outline-none text-[#1f1f1f] dark:text-[#e3e3e3]"
+                    onBlur={() => {
+                      if (!isBusy) commitRecipient("BCC", bccInput);
+                    }}
+                    className="flex-1 min-w-30 bg-transparent outline-none text-[#1f1f1f] dark:text-[#e3e3e3] disabled:opacity-70 disabled:cursor-not-allowed"
                   />
                 </div>
               )}
@@ -390,9 +424,10 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
                 <input
                   type="text"
                   value={subject}
+                  disabled={isBusy}
                   onChange={(e) => setSubject(e.target.value)}
                   placeholder="Subject"
-                  className="w-full bg-transparent outline-none text-[13.5px] text-[#1f1f1f] dark:text-[#e3e3e3] placeholder:text-[#747775] dark:placeholder:text-[#8e918f]"
+                  className="w-full bg-transparent outline-none text-[13.5px] text-[#1f1f1f] dark:text-[#e3e3e3] placeholder:text-[#747775] dark:placeholder:text-[#8e918f] disabled:opacity-70 disabled:cursor-not-allowed"
                 />
               </div>
             </div>
@@ -401,9 +436,10 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
             <div className="flex-1 flex flex-col min-h-0 px-4 py-3 overflow-y-auto">
               <textarea
                 value={body}
+                disabled={isBusy}
                 onChange={(e) => setBody(e.target.value)}
                 placeholder="Write your email..."
-                className="flex-1 w-full resize-none bg-transparent outline-none text-[14px] leading-relaxed text-[#1f1f1f] dark:text-[#e3e3e3] placeholder:text-[#747775] dark:placeholder:text-[#8e918f]"
+                className="flex-1 w-full resize-none bg-transparent outline-none text-[14px] leading-relaxed text-[#1f1f1f] dark:text-[#e3e3e3] placeholder:text-[#747775] dark:placeholder:text-[#8e918f] disabled:opacity-70 disabled:cursor-not-allowed"
               />
 
               {(selectedFiles.length > 0 || selectedDriveFiles.length > 0) && (
@@ -420,10 +456,11 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
                       </span>
                       <button
                         type="button"
+                        disabled={isBusy}
                         onClick={() =>
                           setSelectedFiles((prev) => prev.filter((_, i) => i !== idx))
                         }
-                        className="hover:text-[#d93025] cursor-pointer"
+                        className="hover:text-[#d93025] cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
                       >
                         <X className="size-3" />
                       </button>
@@ -438,12 +475,13 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
                       <span className="truncate max-w-35">{df.name}</span>
                       <button
                         type="button"
+                        disabled={isBusy}
                         onClick={() =>
                           setSelectedDriveFiles((prev) =>
                             prev.filter((_, i) => i !== idx),
                           )
                         }
-                        className="hover:text-[#d93025] cursor-pointer"
+                        className="hover:text-[#d93025] cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
                       >
                         <X className="size-3" />
                       </button>
@@ -465,8 +503,8 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
                 <button
                   type="button"
                   onClick={handleSend}
-                  disabled={isSending || isUploading}
-                  className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#0b57d0] hover:bg-[#0842a0] dark:bg-[#a8c7fa] dark:hover:bg-[#8ab4f8] dark:text-[#062e6f] text-white text-[13.5px] font-medium transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
+                  disabled={isBusy}
+                  className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#0b57d0] hover:bg-[#0842a0] dark:bg-[#a8c7fa] dark:hover:bg-[#8ab4f8] dark:text-[#062e6f] text-white text-[13.5px] font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-xs"
                 >
                   <Send className="size-3.5" />
                   <span>
@@ -478,33 +516,36 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
                   ref={fileInputRef}
                   type="file"
                   multiple
+                  disabled={isBusy}
                   className="hidden"
                   onChange={(e) => {
-                    if (e.target.files?.length) {
-                      setSelectedFiles((prev) => [
-                        ...prev,
-                        ...Array.from(e.target.files as FileList),
-                      ]);
+                    if (isBusy) return;
+                    const files = Array.from(e.target.files ?? []);
+                    if (files.length > 0) {
+                      setSelectedFiles((prev) => [...prev, ...files]);
                     }
+                    e.target.value = "";
                   }}
                 />
 
                 <button
                   type="button"
+                  disabled={isBusy}
                   onClick={() => fileInputRef.current?.click()}
                   title="Attach files"
                   aria-label="Attach files"
-                  className="p-2 rounded-full text-[#444746] dark:text-[#c4c7c5] hover:bg-[#f2f6fc] dark:hover:bg-[#282a2c] transition-colors cursor-pointer"
+                  className="p-2 rounded-full text-[#444746] dark:text-[#c4c7c5] hover:bg-[#f2f6fc] dark:hover:bg-[#282a2c] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <Paperclip className="size-4" />
                 </button>
 
                 <button
                   type="button"
+                  disabled={isBusy}
                   onClick={() => setIsDrivePickerOpen(true)}
                   title="Insert files using Drive"
                   aria-label="Insert files using Drive"
-                  className="p-2 rounded-full text-[#444746] dark:text-[#c4c7c5] hover:bg-[#f2f6fc] dark:hover:bg-[#282a2c] transition-colors cursor-pointer"
+                  className="p-2 rounded-full text-[#444746] dark:text-[#c4c7c5] hover:bg-[#f2f6fc] dark:hover:bg-[#282a2c] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <HardDrive className="size-4 text-[#0b57d0] dark:text-[#a8c7fa]" />
                 </button>
@@ -512,10 +553,11 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
 
               <button
                 type="button"
+                disabled={isBusy}
                 onClick={handleDiscard}
                 title="Discard draft"
                 aria-label="Discard draft"
-                className="p-2 rounded-full text-[#444746] dark:text-[#c4c7c5] hover:text-[#d93025] dark:hover:text-[#f28b82] hover:bg-[#f2f6fc] dark:hover:bg-[#282a2c] transition-colors cursor-pointer"
+                className="p-2 rounded-full text-[#444746] dark:text-[#c4c7c5] hover:text-[#d93025] dark:hover:text-[#f28b82] hover:bg-[#f2f6fc] dark:hover:bg-[#282a2c] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <Trash2 className="size-4" />
               </button>
@@ -525,9 +567,10 @@ export const MailComposeModal: React.FC<MailComposeModalProps> = ({
       </div>
 
       <DrivePickerModal
-        isOpen={isDrivePickerOpen}
+        isOpen={isDrivePickerOpen && !isBusy}
         onClose={() => setIsDrivePickerOpen(false)}
         onSelect={(selected, insertMode) => {
+          if (isBusy) return;
           if (insertMode === "link") {
             const links = selected
               .map(
