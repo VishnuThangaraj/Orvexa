@@ -1,13 +1,16 @@
 import { disconnectDatabase } from "../src/config/prisma.js";
 import { seedAdmin, seedMembers } from "./seeds/user.seed.js";
 import { seedMails } from "./seeds/mail.seed.js";
+import { seedChats } from "./seeds/chat.seed.js";
 import { seedAllCalendars } from "./seeds/calendar.seed.js";
 
 const main = async () => {
   console.log("Starting database seeding...");
   const admin = await seedAdmin();
   const members = await seedMembers();
-  await seedMails([admin, ...members]);
+  const allUsers = [admin, ...members];
+  await seedMails(allUsers);
+  await seedChats(allUsers);
   await seedAllCalendars();
   console.log("Database seeding completed.");
 };

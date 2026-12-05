@@ -1,6 +1,7 @@
 import env from "../../src/config/env.js";
 import prisma from "../../src/config/prisma.js";
 import { hashPassword } from "../../src/common/utils/password.js";
+import { upsertUserProfileAvatar } from "./assets.seed.js";
 
 export const seedAdmin = async () => {
   const name = env.ADMIN_NAME;
@@ -73,8 +74,14 @@ export const seedAdmin = async () => {
     },
   });
 
+  const profileUrl = await upsertUserProfileAvatar(
+    admin.id,
+    admin.username,
+    "ADMIN",
+  );
+
   console.log(
-    `[SEED] Admin User seeded successfully: ${admin.username} (${admin.email}) [ID: ${admin.id}]`,
+    `[SEED] Admin User seeded successfully: ${admin.username} (${admin.email}) [ID: ${admin.id}]${profileUrl ? " [Avatar attached]" : ""}`,
   );
   return admin;
 };
@@ -329,8 +336,14 @@ export const seedMembers = async () => {
       },
     });
 
+    const profileUrl = await upsertUserProfileAvatar(
+      seeded.id,
+      seeded.username,
+      "MEMBER",
+    );
+
     console.log(
-      `[SEED] Member seeded successfully: ${seeded.fullName} (${seeded.username} / ${seeded.email}) [ID: ${seeded.id}]`,
+      `[SEED] Member seeded successfully: ${seeded.fullName} (${seeded.username} / ${seeded.email}) [ID: ${seeded.id}]${profileUrl ? " [Avatar attached]" : ""}`,
     );
     seededMembers.push(seeded);
   }
