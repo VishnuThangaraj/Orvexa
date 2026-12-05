@@ -1,7 +1,12 @@
 import React, { useRef, useEffect } from "react";
 import { Check } from "lucide-react";
 import { useCalendarStore } from "../../store/calendar.store";
-import { formatTimeSlot, isToday, isSameDay } from "../../utils/date.utils";
+import {
+  formatTimeSlot,
+  isToday,
+  isSameDay,
+  isEventOnDay,
+} from "../../utils/date.utils";
 import CurrentTimeIndicator from "./CurrentTimeIndicator";
 import { computeDayEventPositions } from "../../utils/event-layout.utils";
 import { cn } from "@/lib/utils";
@@ -40,17 +45,9 @@ export const TimeGridView: React.FC<TimeGridViewProps> = ({ days }) => {
 
   // Filter all-day events and tasks for the days in view
   const allDayItemsByDay = days.map((day) => {
-    const dayStart = new Date(day);
-    dayStart.setHours(0, 0, 0, 0);
-    const dayEnd = new Date(day);
-    dayEnd.setHours(23, 59, 59, 999);
-
-    const dayAllDayEvents = events.filter((e) => {
-      if (!e.isAllDay) return false;
-      const start = new Date(e.startTime);
-      const end = new Date(e.endTime);
-      return start <= dayEnd && end >= dayStart;
-    });
+    const dayAllDayEvents = events.filter(
+      (e) => e.isAllDay && isEventOnDay(e, day),
+    );
 
     const dayTasks = isTasksCalendarVisible
       ? tasks.filter((t) => {

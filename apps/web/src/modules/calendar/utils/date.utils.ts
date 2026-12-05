@@ -244,6 +244,97 @@ export const getMiniMonthGrid = (
   return grid;
 };
 
+export const toLocalDateKey = (d: Date | string): string => {
+  const date = typeof d === "string" ? new Date(d) : d;
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+export const toUtcDateKey = (d: Date | string): string => {
+  const date = typeof d === "string" ? new Date(d) : d;
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(date.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+export const parseDateKeyToLocal = (dateKey: string): Date => {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return new Date(year, (month || 1) - 1, day || 1);
+};
+
+export const getAllDayDateRange = (event: {
+  startTime: string | Date;
+  endTime: string | Date;
+}): { startKey: string; endKey: string } => {
+  const start =
+    typeof event.startTime === "string"
+      ? new Date(event.startTime)
+      : event.startTime;
+  const end =
+    typeof event.endTime === "string" ? new Date(event.endTime) : event.endTime;
+
+  const startKey = toUtcDateKey(start);
+
+  // Treat an exclusive midnight endTime strictly after startTime as ending on the previous UTC day
+  const isExclusiveMidnightEnd =
+    end.getTime() > start.getTime() &&
+    end.getUTCHours() === 0 &&
+    end.getUTCMinutes() === 0 &&
+    end.getUTCSeconds() === 0 &&
+    end.getUTCMilliseconds() === 0;
+
+  const effectiveEnd = isExclusiveMidnightEnd
+    ? new Date(end.getTime() - 1)
+    : end;
+  const endKey = toUtcDateKey(effectiveEnd);
+
+  return {
+    startKey,
+    endKey: endKey < startKey ? startKey : endKey,
+  };
+};
+
+export const isEventOnDay = (
+  event: {
+    startTime: string | Date;
+    endTime: string | Date;
+    isAllDay?: boolean;
+  },
+  day: Date,
+): boolean => {
+  if (event.isAllDay) {
+    const dayKey = toLocalDateKey(day);
+    const { startKey, endKey } = getAllDayDateRange(event);
+    return dayKey >= startKey && dayKey <= endKey;
+  }
+
+  const dayStart = startOfDay(day);
+  const dayEnd = endOfDay(day);
+  const start =
+    typeof event.startTime === "string"
+      ? new Date(event.startTime)
+      : event.startTime;
+  const end =
+    typeof event.endTime === "string" ? new Date(event.endTime) : event.endTime;
+
+  if (start.getTime() === end.getTime()) {
+    return start >= dayStart && start <= dayEnd;
+  }
+  return start <= dayEnd && end > dayStart;
+};
+
+export const getEventDateKey = (event: {
+  startTime: string | Date;
+  isAllDay?: boolean;
+}): string => {
+  return event.isAllDay
+    ? toUtcDateKey(event.startTime)
+    : toLocalDateKey(event.startTime);
+};
+
 export const formatTimeSlot = (hour: number): string => {
   if (hour === 0) return "12 AM";
   if (hour < 12) return `${hour} AM`;

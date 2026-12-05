@@ -14,6 +14,7 @@ import {
   HardDrive,
 } from "lucide-react";
 import { useCalendarStore } from "../store/calendar.store";
+import { toLocalDateKey, toUtcDateKey } from "../utils/date.utils";
 import { meetApi } from "@/modules/meet/api/meet.api";
 import { DrivePickerModal, type DriveFileItem } from "@/modules/drive";
 import { cn } from "@/lib/utils";
@@ -49,7 +50,7 @@ const CreateEventModalContent: React.FC = () => {
   } = useCalendarStore();
 
   const initialD = selectedDate || new Date();
-  const initialDateStr = initialD.toISOString().slice(0, 10);
+  const initialDateStr = toLocalDateKey(initialD);
 
   const [title, setTitle] = useState(createModalInitialData?.title || "");
   const [description, setDescription] = useState(
@@ -63,14 +64,14 @@ const CreateEventModalContent: React.FC = () => {
   );
   const [startDate, setStartDate] = useState(() => {
     if (createModalInitialData?.startTime) {
-      return new Date(createModalInitialData.startTime)
-        .toISOString()
-        .slice(0, 10);
+      return createModalInitialData.isAllDay
+        ? toUtcDateKey(createModalInitialData.startTime)
+        : toLocalDateKey(createModalInitialData.startTime);
     }
     return initialDateStr;
   });
   const [startTime, setStartTime] = useState(() => {
-    if (createModalInitialData?.startTime) {
+    if (createModalInitialData?.startTime && !createModalInitialData?.isAllDay) {
       return new Date(createModalInitialData.startTime)
         .toTimeString()
         .slice(0, 5);
@@ -79,14 +80,14 @@ const CreateEventModalContent: React.FC = () => {
   });
   const [endDate, setEndDate] = useState(() => {
     if (createModalInitialData?.endTime) {
-      return new Date(createModalInitialData.endTime)
-        .toISOString()
-        .slice(0, 10);
+      return createModalInitialData.isAllDay
+        ? toUtcDateKey(createModalInitialData.endTime)
+        : toLocalDateKey(createModalInitialData.endTime);
     }
     return initialDateStr;
   });
   const [endTime, setEndTime] = useState(() => {
-    if (createModalInitialData?.endTime) {
+    if (createModalInitialData?.endTime && !createModalInitialData?.isAllDay) {
       return new Date(createModalInitialData.endTime)
         .toTimeString()
         .slice(0, 5);

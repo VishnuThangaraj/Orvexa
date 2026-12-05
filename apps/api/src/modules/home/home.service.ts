@@ -165,17 +165,50 @@ export class HomeService {
 
     const monthEventDateSet = new Set<string>();
     const todayEvents: HomeCalendarData["todayEvents"] = [];
+    const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
     for (const evt of monthEvents) {
       const eStart = new Date(evt.startTime);
       const eEnd = new Date(evt.endTime);
 
-      // Collect YYYY-MM-DD for dot indicators
-      const dateKey = `${eStart.getFullYear()}-${String(eStart.getMonth() + 1).padStart(2, "0")}-${String(eStart.getDate()).padStart(2, "0")}`;
-      monthEventDateSet.add(dateKey);
+      let overlapsToday = false;
+
+      if (evt.isAllDay) {
+        const startKey = eStart.toISOString().slice(0, 10);
+        const isExclusiveMidnightEnd =
+          eEnd.getTime() > eStart.getTime() &&
+          eEnd.getUTCHours() === 0 &&
+          eEnd.getUTCMinutes() === 0 &&
+          eEnd.getUTCSeconds() === 0 &&
+          eEnd.getUTCMilliseconds() === 0;
+        const effectiveEnd = isExclusiveMidnightEnd
+          ? new Date(eEnd.getTime() - 1)
+          : eEnd;
+        const endKey = effectiveEnd.toISOString().slice(0, 10);
+
+        const cursor = new Date(`${startKey}T00:00:00.000Z`);
+        const endCursor = new Date(`${endKey < startKey ? startKey : endKey}T00:00:00.000Z`);
+        let guard = 0;
+        while (cursor <= endCursor && guard < 62) {
+          monthEventDateSet.add(cursor.toISOString().slice(0, 10));
+          cursor.setUTCDate(cursor.getUTCDate() + 1);
+          guard++;
+        }
+
+        overlapsToday = todayKey >= startKey && todayKey <= (endKey < startKey ? startKey : endKey);
+      } else {
+        // Collect YYYY-MM-DD for dot indicators
+        const dateKey = `${eStart.getFullYear()}-${String(eStart.getMonth() + 1).padStart(2, "0")}-${String(eStart.getDate()).padStart(2, "0")}`;
+        monthEventDateSet.add(dateKey);
+
+        overlapsToday =
+          eStart.getTime() === eEnd.getTime()
+            ? eStart >= startOfDay && eStart <= endOfDay
+            : eStart <= endOfDay && eEnd > startOfDay;
+      }
 
       // Check if event overlaps with today
-      if (eStart <= endOfDay && eEnd >= startOfDay) {
+      if (overlapsToday) {
         const meetUrl = (evt as any).meeting?.meetingCode
           ? `/meet/${(evt as any).meeting.meetingCode}`
           : null;

@@ -17,6 +17,9 @@ import type {
   InvitationStatus,
 } from "./calendar.types.js";
 
+const userProvisionLocks = new Map<string, Promise<void>>();
+let publicHolidaysProvisionLock: Promise<void> | null = null;
+
 export class CalendarService {
   private calendarRepository: CalendarRepository;
 
@@ -24,109 +27,142 @@ export class CalendarService {
     this.calendarRepository = new CalendarRepository();
   }
 
-  // Ensure default calendars and settings exist for the user
-  async ensureUserCalendarProvisioned(userId: bigint) {
-    const personalCount = await prisma.userCalendar.count({
-      where: { userId },
-    });
-
-    if (personalCount === 0) {
-      const user = await prisma.user.findUnique({
-        where: { id: userId },
-        select: { fullName: true },
-      });
-
-      const userName = user?.fullName || "My Calendar";
-
-      await prisma.$transaction([
-        prisma.userCalendar.create({
-          data: {
-            userId,
-            name: userName,
-            color: "#039be5",
-            isVisible: true,
-            isPrimary: true,
-            isSystem: false,
-            systemType: "PRIMARY",
-          },
-        }),
-        prisma.userCalendar.create({
-          data: {
-            userId,
-            name: "Birthdays",
-            color: "#0b8043",
-            isVisible: true,
-            isPrimary: false,
-            isSystem: true,
-            systemType: "BIRTHDAYS",
-          },
-        }),
-        prisma.userCalendar.create({
-          data: {
-            userId,
-            name: "Tasks",
-            color: "#3f51b5",
-            isVisible: true,
-            isPrimary: false,
-            isSystem: true,
-            systemType: "TASKS",
-          },
-        }),
-      ]);
+  private async ensurePublicHolidaysCalendarProvisioned() {
+    if (publicHolidaysProvisionLock) {
+      await publicHolidaysProvisionLock;
+      return;
     }
 
-    // Ensure the single global Public Holidays calendar exists
-    let publicHolidaysCal = await prisma.userCalendar.findFirst({
-      where: {
-        isPublic: true,
-        systemType: "HOLIDAYS",
-      },
-    });
-
-    if (!publicHolidaysCal) {
-      publicHolidaysCal = await prisma.userCalendar.create({
-        data: {
-          name: "Public Holidays",
-          color: "#0b8043",
-          isVisible: true,
-          isPrimary: false,
-          isSystem: true,
+    publicHolidaysProvisionLock = (async () => {
+      const publicHolidaysCal = await prisma.userCalendar.findFirst({
+        where: {
           isPublic: true,
           systemType: "HOLIDAYS",
         },
       });
 
-      for (const h of ALL_PUBLIC_HOLIDAYS) {
-        const startTime = new Date(`${h.date}T00:00:00.000Z`);
-        const endTime = new Date(`${h.date}T23:59:59.999Z`);
-
-        await prisma.calendarEvent.create({
+      if (!publicHolidaysCal) {
+        const created = await prisma.userCalendar.create({
           data: {
-            title: h.title,
-            description: h.description,
-            calendarId: publicHolidaysCal.id,
+            name: "Public Holidays",
             color: "#0b8043",
-            startTime,
-            endTime,
-            isAllDay: true,
-            timezone: "Asia/Kolkata",
-            eventType: "HOLIDAY",
-            visibility: "PUBLIC",
-            recurrenceRule: h.recurrenceRule ?? null,
+            isVisible: true,
+            isPrimary: false,
+            isSystem: true,
+            isPublic: true,
+            systemType: "HOLIDAYS",
           },
         });
+
+        for (const h of ALL_PUBLIC_HOLIDAYS) {
+          const startTime = new Date(`${h.date}T00:00:00.000Z`);
+          const endTime = new Date(`${h.date}T23:59:59.999Z`);
+
+          await prisma.calendarEvent.create({
+            data: {
+              title: h.title,
+              description: h.description,
+              calendarId: created.id,
+              color: "#0b8043",
+              startTime,
+              endTime,
+              isAllDay: true,
+              timezone: "Asia/Kolkata",
+              eventType: "HOLIDAY",
+              visibility: "PUBLIC",
+              recurrenceRule: h.recurrenceRule ?? null,
+            },
+          });
+        }
       }
+    })();
+
+    try {
+      await publicHolidaysProvisionLock;
+    } finally {
+      publicHolidaysProvisionLock = null;
+    }
+  }
+
+  // Ensure default calendars and settings exist for the user
+  async ensureUserCalendarProvisioned(userId: bigint) {
+    const lockKey = String(userId);
+    const existingLock = userProvisionLocks.get(lockKey);
+    if (existingLock) {
+      await existingLock;
+      return;
     }
 
-    const settings = await this.calendarRepository.getSettings(userId);
-    if (!settings) {
-      await this.calendarRepository.upsertSettings(userId, {
-        defaultView: "week",
-        showWeekends: true,
-        showDeclinedEvents: true,
-        showCompletedTasks: true,
-        timezone: "Asia/Kolkata",
+    const provisionPromise = (async () => {
+      const personalCount = await prisma.userCalendar.count({
+        where: { userId },
       });
+
+      if (personalCount === 0) {
+        const user = await prisma.user.findUnique({
+          where: { id: userId },
+          select: { fullName: true },
+        });
+
+        const userName = user?.fullName || "My Calendar";
+
+        await prisma.$transaction([
+          prisma.userCalendar.create({
+            data: {
+              userId,
+              name: userName,
+              color: "#039be5",
+              isVisible: true,
+              isPrimary: true,
+              isSystem: false,
+              systemType: "PRIMARY",
+            },
+          }),
+          prisma.userCalendar.create({
+            data: {
+              userId,
+              name: "Birthdays",
+              color: "#0b8043",
+              isVisible: true,
+              isPrimary: false,
+              isSystem: true,
+              systemType: "BIRTHDAYS",
+            },
+          }),
+          prisma.userCalendar.create({
+            data: {
+              userId,
+              name: "Tasks",
+              color: "#3f51b5",
+              isVisible: true,
+              isPrimary: false,
+              isSystem: true,
+              systemType: "TASKS",
+            },
+          }),
+        ]);
+      }
+
+      // Ensure the single global Public Holidays calendar exists
+      await this.ensurePublicHolidaysCalendarProvisioned();
+
+      const settings = await this.calendarRepository.getSettings(userId);
+      if (!settings) {
+        await this.calendarRepository.upsertSettings(userId, {
+          defaultView: "week",
+          showWeekends: true,
+          showDeclinedEvents: true,
+          showCompletedTasks: true,
+          timezone: "Asia/Kolkata",
+        });
+      }
+    })();
+
+    userProvisionLocks.set(lockKey, provisionPromise);
+    try {
+      await provisionPromise;
+    } finally {
+      userProvisionLocks.delete(lockKey);
     }
   }
 

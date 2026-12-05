@@ -1,7 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { Check, X } from "lucide-react";
 import { useCalendarStore } from "../../store/calendar.store";
-import { isToday, isSameDay } from "../../utils/date.utils";
+import {
+  isToday,
+  isSameDay,
+  isEventOnDay,
+  toLocalDateKey,
+} from "../../utils/date.utils";
 import { cn } from "@/lib/utils";
 
 const DAY_NAMES = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
@@ -110,14 +115,10 @@ export const MonthView: React.FC = () => {
   const colCount = visibleDayNames.length;
 
   const handleDayClick = (date: Date) => {
-    const start = new Date(date);
-    start.setHours(9, 0, 0, 0);
-    const end = new Date(date);
-    end.setHours(10, 0, 0, 0);
-
+    const dateKey = toLocalDateKey(date);
     openCreateModal({
-      startTime: start.toISOString(),
-      endTime: end.toISOString(),
+      startTime: `${dateKey}T00:00:00.000Z`,
+      endTime: `${dateKey}T23:59:59.999Z`,
       isAllDay: true,
     });
   };
@@ -162,16 +163,7 @@ export const MonthView: React.FC = () => {
             const isTodayDate = isToday(date);
 
             // Get events matching this date
-            const dayStart = new Date(date);
-            dayStart.setHours(0, 0, 0, 0);
-            const dayEnd = new Date(date);
-            dayEnd.setHours(23, 59, 59, 999);
-
-            const dayEvents = events.filter((e) => {
-              const start = new Date(e.startTime);
-              const end = new Date(e.endTime);
-              return start <= dayEnd && end >= dayStart;
-            });
+            const dayEvents = events.filter((e) => isEventOnDay(e, date));
 
             // Get tasks due on this date (if Tasks calendar is visible)
             const dayTasks = isTasksCalendarVisible
@@ -351,7 +343,7 @@ export const MonthView: React.FC = () => {
 
             <div className="max-h-60 overflow-y-auto space-y-1.5">
               {events
-                .filter((e) => isSameDay(e.startTime, overflowDate))
+                .filter((e) => isEventOnDay(e, overflowDate))
                 .map((event) => {
                   const bgColor = event.color || "#039be5";
                   return (

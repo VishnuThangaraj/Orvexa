@@ -17,6 +17,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { useCalendarStore } from "../store/calendar.store";
+import { parseDateKeyToLocal, toUtcDateKey } from "../utils/date.utils";
 import type { InvitationStatus } from "../types/calendar.types";
 import RecurringActionModal from "./RecurringActionModal";
 import { cn } from "@/lib/utils";
@@ -53,8 +54,12 @@ export const EventDetailsPopover: React.FC = () => {
     ? "#0b8043"
     : selectedEvent.color || selectedEvent.calendar?.color || "#039be5";
 
-  const startDate = new Date(selectedEvent.startTime);
-  const endDate = new Date(selectedEvent.endTime);
+  const startDate = selectedEvent.isAllDay
+    ? parseDateKeyToLocal(toUtcDateKey(selectedEvent.startTime))
+    : new Date(selectedEvent.startTime);
+  const endDate = selectedEvent.isAllDay
+    ? parseDateKeyToLocal(toUtcDateKey(selectedEvent.endTime))
+    : new Date(selectedEvent.endTime);
 
   const dateStr = startDate.toLocaleDateString(undefined, {
     weekday: "long",

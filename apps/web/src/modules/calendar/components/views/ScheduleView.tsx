@@ -1,12 +1,19 @@
 import React from "react";
 import { Calendar as CalendarIcon, Check, MapPin } from "lucide-react";
 import { useCalendarStore } from "../../store/calendar.store";
-import { isToday } from "../../utils/date.utils";
+import {
+  getEventDateKey,
+  getViewRange,
+  isToday,
+  parseDateKeyToLocal,
+  toLocalDateKey,
+} from "../../utils/date.utils";
 import type { CalendarEvent, CalendarTask } from "../../types/calendar.types";
 import { cn } from "@/lib/utils";
 
 export const ScheduleView: React.FC = () => {
   const {
+    selectedDate,
     events,
     tasks,
     calendars,
@@ -20,6 +27,10 @@ export const ScheduleView: React.FC = () => {
     (c) => c.systemType === "TASKS" && c.isVisible,
   );
 
+  const scheduleRange = getViewRange(selectedDate, "schedule");
+  const rangeStartKey = toLocalDateKey(scheduleRange.start);
+  const rangeEndKey = toLocalDateKey(scheduleRange.end);
+
   // Group events and tasks by date string (YYYY-MM-DD)
   const groupedItems: Record<
     string,
@@ -27,7 +38,8 @@ export const ScheduleView: React.FC = () => {
   > = {};
 
   for (const event of events) {
-    const dateKey = new Date(event.startTime).toISOString().slice(0, 10);
+    const dateKey = getEventDateKey(event);
+    if (dateKey < rangeStartKey || dateKey > rangeEndKey) continue;
     if (!groupedItems[dateKey])
       groupedItems[dateKey] = { events: [], tasks: [] };
     groupedItems[dateKey].events.push(event);
@@ -37,7 +49,8 @@ export const ScheduleView: React.FC = () => {
     for (const task of tasks) {
       if (!task.dueDate) continue;
       if (task.isCompleted && !settings.showCompletedTasks) continue;
-      const dateKey = new Date(task.dueDate).toISOString().slice(0, 10);
+      const dateKey = toLocalDateKey(task.dueDate);
+      if (dateKey < rangeStartKey || dateKey > rangeEndKey) continue;
       if (!groupedItems[dateKey])
         groupedItems[dateKey] = { events: [], tasks: [] };
       groupedItems[dateKey].tasks.push(task);
@@ -70,7 +83,7 @@ export const ScheduleView: React.FC = () => {
     >
       <div className="max-w-3xl mx-auto space-y-6">
         {sortedDateKeys.map((dateKey) => {
-          const dateObj = new Date(dateKey);
+          const dateObj = parseDateKeyToLocal(dateKey);
           const isTodayDate = isToday(dateObj);
           const { events: dayEvents, tasks: dayTasks } = groupedItems[dateKey];
 
